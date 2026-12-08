@@ -5,7 +5,7 @@ argument-hint: <what to build, or a milestone such as M2>
 
 Write a spec for: $ARGUMENTS
 
-Don't edit code.
+Don't edit code. If the request already reads like a spec, or says it's approved, it's your first draft: do every step anyway. Approving a task doesn't skip the critic.
 
 1. **Understand it.** Read the milestone in `docs/ROADMAP.md` if one is named, the settled entries in `docs/DECISIONS.md`, and the code involved. A decision that names a deleted spec can be read from git history (see `AGENTS.md`). Check assumptions against the running server where you can, not just the files.
 2. **Pick the tier** using the table in `AGENTS.md`, and say why. A tier 1 change doesn't need a spec, so say so and stop.
@@ -38,6 +38,6 @@ Don't edit code.
    Anything the owner has to do, in order.
    ```
 
-5. **Tier 3 only:** run the `spec-critic` subagent on it. Check its findings, fix the spec for the ones that hold up, and report which you rejected and why.
+5. **Tier 3 only:** run the `spec-critic` subagent on it and wait for its report. Check its findings, fix the spec for the ones that hold up, and report which you rejected and why.
 6. **Save it** as `docs/specs/YYYY-MM-DD_short-name.md`, following `docs/specs/README.md`. If it describes an unfixed security hole, don't save it: keep it in chat.
 7. **Stop.** Walk the owner through it one decision at a time, waiting for a go-ahead after each, and wait for approval before any code is written. After it's built, run `/review-loop`.

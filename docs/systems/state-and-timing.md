@@ -18,7 +18,8 @@ watch:
 
 ## Invariants (always true)
 - The peer map lock is taken in an explicit `{ }` block, and nothing is `.await`ed while it's held.
-- Messages to other peers are sent after the lock is released, with `try_send`. A full inbox drops the message and logs it at warn (D7).
+- Messages to other peers are sent after the lock is released, with `try_send`. A full inbox drops the message: presence messages log at warn, relay messages at debug (D7).
+- Messages from one sender to one recipient keep their order: each connection handles its socket's messages one at a time, and each inbox is first in, first out. A browser needs an offer before its candidates (D7).
 - A socket write has a timeout. After a timeout the socket is never written to again.
 - On disconnect the inbox is closed first, then the peer is removed, then the others are told.
 
@@ -31,7 +32,7 @@ watch:
 - rustfmt silently skips a whole `select!` block when one line can't fit in 100 columns, so formatting drift there isn't caught by `cargo fmt --check`.
 
 ## Checks
-- **Programs:** unit tests for `remove_peer` and `send_to_each` in `src/peer.rs`, including a full inbox and a closed one.
+- **Programs:** unit tests for `remove_peer`, `send_to_each` and `send_to_one` in `src/peer.rs`, including a full inbox and a closed one.
 - **Reviewer:** for each `.await` in the changed code, is a lock held? For each send, what if the inbox is full or closed? What does the order of steps guarantee to other peers?
 
 ## Briefing

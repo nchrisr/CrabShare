@@ -31,7 +31,7 @@
   - `{ kind: "signal", type, from, to }`: drawn as a packet from `from` to the server, then from the server to `to`. `from` or `to` may be `"server"` (for example `welcome` goes server to you).
   - `{ kind: "data", from, to, label, progress }`: drawn as a stream of packets along the chord between the two peers, never touching the server. `progress` (0 to 1, or `null` when unknown) fills a bar on the chord.
   Today `welcome`, `peer_joined` and `peer_left` call it with `kind: "signal"`. When M2 adds `offer`, `answer` and `ice_candidate`, their handlers call it the same way. When M4 and M5 add the DataChannel, the channel code calls it with `kind: "data"`. No drawing code changes for either.
-- **Still uncertain:** whether the page should also show signaling it sends itself (offers it makes). Yes when M2 lands, by calling the same function on send.
+- **Still uncertain:** whether the page should also show signaling it sends itself (offers it makes). Yes, by calling the same function on send. The server relays these from M2 (`docs/specs/2026-12-08_signaling-relay.md`), but the page first sends and handles them in M4, so the handlers are added then.
 
 ### 5. What a join and a leave look like
 

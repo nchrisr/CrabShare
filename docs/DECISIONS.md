@@ -88,7 +88,13 @@ Status legend: **settled** — deliberate, change only with a good reason. **fir
 
 **Socket writes** time out after 10 seconds, after which the connection ends and the normal cleanup runs. This only catches a peer that stays connected but stops reading: writes to a peer that vanished usually succeed into the OS send buffer. Vanished peers need a heartbeat, not built yet.
 
-**Notes.** 32 is arbitrary. Relay messages (`offer`, `answer`, `ice_candidate`) are still open: decide when implementing the relay.
+**Full inboxes (relay messages).** `offer`, `answer` and `ice_candidate` also use `try_send` and drop, logged at debug, not warn: a hostile peer can fill a victim's inbox on purpose, and warn lines would let it flood the log. A dropped relay message fails that one connection attempt; the browser retries. Messages from one sender to one recipient keep their order, because each connection handles its socket's messages one at a time and each inbox is first in, first out. An offer always arrives before its candidates; don't spawn a task per message.
+
+**How an inbox fills.** The server takes in a sender's messages as fast as the sender sends them, but a recipient's inbox empties only as fast as the recipient's socket takes them. A fast sender can fill the inbox of a healthy recipient; the write timeout doesn't help, since no single write stalls.
+
+**Message budget.** Each connection has a token bucket (`MessageBudget` in `src/limits.rs`): 100 text frames at once, refilled at 20 per second, checked before a frame is parsed. Over it, frames are dropped and counted, logged at debug on the 1st, 2nd, 4th, 8th... drop; the connection stays open. At that rate one sender can't outpace a recipient that reads normally. But the burst (100) is bigger than an inbox (32): measured with `websocat`, one sender's burst of 300 frames had about 92 pass the budget and about 37 of those dropped at the recipient's full inbox, so for a moment a presence message to that recipient can be dropped too, once per 5 seconds of refill. Several hostile peers at once can do it continuously. A separate presence channel, or a burst no larger than an inbox, would fix it. The numbers are estimates: tune them from M4, revisit for M7.
+
+**Notes.** 32 is arbitrary. Relay decisions from `docs/specs/2026-12-08_signaling-relay.md`.
 
 ---
 
@@ -98,7 +104,13 @@ Status legend: **settled** — deliberate, change only with a good reason. **fir
 
 **Why.** Internally tagged enums are the most natural shape for a JS client to switch on. `snake_case` keeps the JSON conventional.
 
-**Current variants.** `peer_joined`, `peer_left`, `offer`, `answer`, `ice_candidate`. Expect to add something like `welcome` (your own ID + current peer list) and maybe `ping`/`pong`.
+**Server messages** (`SignalingMessage`): `welcome`, `peer_joined`, `peer_left`, `offer`, `answer`, `ice_candidate`.
+
+**Client messages** (`ClientMessage`, a separate enum with the same tagging): `offer`, `answer`, `ice_candidate`, each with `to` and its payload. A client can't send a server-only message: it fails to parse. Client messages have no `from`; the server builds the relayed message with the sender's real peer ID, so there is no client identity to forget to overwrite. Unknown fields are ignored (no `deny_unknown_fields`), so a client that sends `from` still works and newer clients can add fields.
+
+**Payloads are opaque strings.** `sdp` is the SDP text; `candidate` is `JSON.stringify(candidate.toJSON())`. The server never reads them (D1), so new browser fields need no server change.
+
+**Compatibility.** Adding a variant or an optional field is compatible; clients ignore message types they don't know. Renaming or removing one isn't. From `docs/specs/2026-12-08_signaling-relay.md`.
 
 ---
 
@@ -112,6 +124,8 @@ Status legend: **settled** — deliberate, change only with a good reason. **fir
 **Why.** SDP and ICE contain local IPs and network topology; content is the user's. The public instance must be trustworthy without the user having to take anyone's word for it.
 
 **Message types in logs** come from `SignalingMessage::type_name()`, never from `{:?}`: `Debug` on `Offer`, `Answer` or `IceCandidate` would print the SDP or candidate. From `docs/specs/2026-11-17-peer-left-broadcast.md`.
+
+**Client messages** don't derive `Debug`, so `{:?}` on one doesn't compile. A frame that fails to parse is logged by fixed category only ("unparseable client message"), never with serde's error, which can quote the input. From `docs/specs/2026-12-08_signaling-relay.md`.
 
 ---
 

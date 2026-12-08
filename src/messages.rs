@@ -62,6 +62,59 @@ impl SignalingMessage {
     }
 }
 
+/// A message a client may send. Server-only messages such as `welcome` fail to parse.
+/// No `from` field: the server sets it from the connection (never trust client identity).
+/// No `Debug`, so `{:?}` can't leak an SDP or candidate into a log (D9).
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ClientMessage {
+    Offer { to: Uuid, sdp: String },
+    Answer { to: Uuid, sdp: String },
+    IceCandidate { to: Uuid, candidate: String },
+}
+
+impl ClientMessage {
+    /// The message's wire tag. Use this when logging, as for `SignalingMessage`.
+    pub fn type_name(&self) -> &'static str {
+        match self {
+            ClientMessage::Offer { .. } => "offer",
+            ClientMessage::Answer { .. } => "answer",
+            ClientMessage::IceCandidate { .. } => "ice_candidate",
+        }
+    }
+
+    /// For a relay message, its recipient and the message to deliver, sent `from`
+    /// the given peer. `None` for a message that isn't relayed.
+    pub fn into_relay(self, from: Uuid) -> Option<(Uuid, SignalingMessage)> {
+        match self {
+            ClientMessage::Offer { to, sdp } => Some((
+                to,
+                SignalingMessage::Offer {
+                    from: from,
+                    to: to,
+                    sdp: sdp,
+                },
+            )),
+            ClientMessage::Answer { to, sdp } => Some((
+                to,
+                SignalingMessage::Answer {
+                    from: from,
+                    to: to,
+                    sdp: sdp,
+                },
+            )),
+            ClientMessage::IceCandidate { to, candidate } => Some((
+                to,
+                SignalingMessage::IceCandidate {
+                    from: from,
+                    to: to,
+                    candidate: candidate,
+                },
+            )),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -100,5 +153,125 @@ mod tests {
                 .expect("SignalingMessage should always serialize to JSON");
             assert_eq!(json["type"], message.type_name());
         }
+    }
+
+    // ClientMessage. It has no Debug, so these tests use matches! and is_err().
+
+    fn parse(json: &str) -> Result<ClientMessage, serde_json::Error> {
+        serde_json::from_str::<ClientMessage>(json)
+    }
+
+    #[test]
+    fn client_message_parses_each_relay_type() {
+        let to = Uuid::new_v4();
+        let offer = format!(r#"{{"type":"offer","to":"{to}","sdp":"v=0"}}"#);
+        let answer = format!(r#"{{"type":"answer","to":"{to}","sdp":"v=0"}}"#);
+        let ice = format!(r#"{{"type":"ice_candidate","to":"{to}","candidate":"c"}}"#);
+
+        assert!(matches!(parse(&offer), Ok(ClientMessage::Offer { .. })));
+        assert!(matches!(parse(&answer), Ok(ClientMessage::Answer { .. })));
+        assert!(matches!(
+            parse(&ice),
+            Ok(ClientMessage::IceCandidate { .. })
+        ));
+    }
+
+    #[test]
+    fn client_message_type_name_matches_its_tag() {
+        let to = Uuid::new_v4();
+        for tag in ["offer", "answer"] {
+            let json = format!(r#"{{"type":"{tag}","to":"{to}","sdp":""}}"#);
+            assert_eq!(parse(&json).unwrap().type_name(), tag);
+        }
+        let json = format!(r#"{{"type":"ice_candidate","to":"{to}","candidate":""}}"#);
+        assert_eq!(parse(&json).unwrap().type_name(), "ice_candidate");
+    }
+
+    #[test]
+    fn client_message_rejects_server_only_and_unknown_types() {
+        let id = Uuid::new_v4();
+        let rejected = [
+            format!(r#"{{"type":"welcome","peer_id":"{id}","peers":[]}}"#),
+            format!(r#"{{"type":"peer_joined","peer_id":"{id}"}}"#),
+            format!(r#"{{"type":"peer_left","peer_id":"{id}"}}"#),
+            format!(r#"{{"type":"no_such_type","to":"{id}"}}"#),
+            r#"{"to":"x","sdp":""}"#.to_string(),
+            "not json".to_string(),
+        ];
+        for json in rejected {
+            assert!(parse(&json).is_err(), "should reject {json}");
+        }
+    }
+
+    #[test]
+    fn client_message_rejects_a_missing_or_malformed_to() {
+        assert!(parse(r#"{"type":"offer","sdp":""}"#).is_err());
+        assert!(parse(r#"{"type":"offer","to":"not-a-uuid","sdp":""}"#).is_err());
+        assert!(parse(r#"{"type":"offer","to":42,"sdp":""}"#).is_err());
+    }
+
+    #[test]
+    fn client_message_ignores_a_from_sent_by_the_client() {
+        let to = Uuid::new_v4();
+        let forged = Uuid::new_v4();
+        let real = Uuid::new_v4();
+        for from_value in [format!(r#""{forged}""#), "123".to_string()] {
+            let json = format!(r#"{{"type":"offer","from":{from_value},"to":"{to}","sdp":"v=0"}}"#);
+            let (recipient, relayed) = parse(&json).unwrap().into_relay(real).unwrap();
+            assert_eq!(recipient, to);
+            match relayed {
+                SignalingMessage::Offer { from, .. } => assert_eq!(from, real),
+                other => panic!("expected offer, got {}", other.type_name()),
+            }
+        }
+    }
+
+    #[test]
+    fn into_relay_sets_from_and_keeps_to_and_payload() {
+        let to = Uuid::new_v4();
+        let from = Uuid::new_v4();
+        let message = ClientMessage::IceCandidate {
+            to: to,
+            candidate: "candidate:1".to_string(),
+        };
+
+        let (recipient, relayed) = message.into_relay(from).unwrap();
+
+        assert_eq!(recipient, to);
+        match relayed {
+            SignalingMessage::IceCandidate {
+                from: relayed_from,
+                to: relayed_to,
+                candidate,
+            } => {
+                assert_eq!(relayed_from, from);
+                assert_eq!(relayed_to, to);
+                assert_eq!(candidate, "candidate:1");
+            }
+            other => panic!("expected ice_candidate, got {}", other.type_name()),
+        }
+    }
+
+    #[test]
+    fn relayed_offer_json_is_pinned() {
+        let from = Uuid::parse_str("00000000-0000-4000-8000-000000000001").unwrap();
+        let to = Uuid::parse_str("00000000-0000-4000-8000-000000000002").unwrap();
+        let message = SignalingMessage::Offer {
+            from: from,
+            to: to,
+            sdp: "v=0".to_string(),
+        };
+
+        let json = serde_json::to_value(&message).unwrap();
+
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "type": "offer",
+                "from": "00000000-0000-4000-8000-000000000001",
+                "to": "00000000-0000-4000-8000-000000000002",
+                "sdp": "v=0",
+            })
+        );
     }
 }
