@@ -5,6 +5,7 @@ involvement: trust
 owns:
   - 'static/*'
   - 'landing/*'
+  - 'docs/design/*'
 watch:
   - '\.innerHTML *=|insertAdjacentHTML\(|document\.write\(|\beval\(|new Function\('
   - 'createObjectURL\(|<iframe|srcdoc|window\.open\(|<object|<embed'

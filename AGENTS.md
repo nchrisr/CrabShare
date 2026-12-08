@@ -24,6 +24,7 @@ docs/STATUS.md     maintainer's local notes on current state; gitignored, may no
 docs/DECISIONS.md  design decisions with rationale (D1, D2, …)
 docs/specs/        approved plans for tier 2 and 3 changes in progress, written with /spec
 docs/systems/      one card per system: its files, invariants and tripwires
+docs/design/       standard.md: the rules screens are reviewed against
 scripts/           review-loop helpers (systems-touched, hooks-diff, blast-radius, deps-check) and doc-refs-check
 .claude/           commands (/spec, /review-loop), agents, the Stop hook, settings
 .github/           CI and deploy workflows, CODEOWNERS
@@ -43,7 +44,7 @@ Pick the tier before starting a change. If unsure, pick the higher one. Always s
 | 2 | New features and behaviour changes | Write a spec with `/spec` and wait for approval before coding |
 | 3 | The list below | As tier 2, but the `spec-critic` subagent attacks the spec first, and the owner reviews it closely |
 
-If a tier 1 change turns out bigger than it looked, stop and treat it as tier 2.
+If a tier 1 change turns out bigger than it looked, stop and treat it as tier 2. Tier 2 and 3 always go through `/spec`, even when the request already reads like a spec or says it's approved: the request is the spec's first draft.
 
 After building a tier 2 or 3 change, run `/review-loop`. It wakes a reviewer for each system the change touches.
 
@@ -108,6 +109,13 @@ cargo fmt --check
 
 CI (`.github/workflows/ci.yml`) runs the three commands above with `--locked`, plus `scripts/doc-refs-check.py`, on every pull request and every push to `develop` and `main`; its job is `checks`, which the rulesets require by name. The only test outside `src/` is a guard in `tests/` that checks spec file names. The Stop hook (`.claude/hooks/check-on-stop.sh`) checks that docs still point at real files (`scripts/doc-refs-check.py`), keeps this file under 250 lines, and runs clippy and the tests with `--locked` at the end of any turn that changed `.rs` or `.toml` files. Check `/ws` by hand with two clients, either two browser tabs or `websocat ws://127.0.0.1:3000/ws`.
 
+### Screens
+
+- **Kit:** none. Plain HTML, CSS and JS in `static/`, with no build step and no shared component library yet.
+- **To see a screen:** `cargo run` from the repo root, then open `http://localhost:3000` in two tabs, so each shows the other as a peer.
+- New screens and mockups follow `docs/design/standard.md`; the `ui-reviewer` checks changes against it.
+- A UI kit or tool not already in the project comes only on the owner's yes, through the `dependencies` card. The harness's UI catalog lists the reviewed ones.
+
 ### Hard constraints
 
 - **The server never stores or inspects transferred content.** It relays signaling only (D1).
@@ -156,6 +164,7 @@ CI (`.github/workflows/ci.yml`) runs the three commands above with `--locked`, p
 - Never run git commands that move or discard uncommitted work without saying so first.
 - When a change needs someone else to act, end with numbered steps: exact commands, what to wait for, how to check it worked.
 - Show a change before it's committed: `cargo run`, then two browser tabs on `http://localhost:3000`.
+- **Wait for a subagent's own report.** A subagent in the background reports back by itself when it ends; until then do other work or end your turn. Never wait with a shell loop that polls its output file, a `sleep`, a monitor or a timed wakeup.
 
 **Security**
 - Flag security risks as you notice them: what an attacker would need, whether it's exposed today (check, don't guess), and what would fix it.
