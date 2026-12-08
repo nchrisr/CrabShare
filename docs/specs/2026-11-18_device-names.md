@@ -62,8 +62,8 @@
 ### 8. Parsing client messages safely
 
 - **Options:** parse each text frame into `SignalingMessage`, or into a separate client-to-server enum.
-- **Chosen:** a separate `ClientMessage` enum with the same `#[serde(tag = "type", rename_all = "snake_case")]` scheme (D8). It holds only what a browser may send: `set_name` now, and later the relay messages. A browser can then never send a server-only message such as `welcome`. A frame that fails is skipped and logged at debug with a fixed category only: "unparseable client message", or "binary frame" (the categories the signaling relay already uses). The serde error is never formatted into a log, because its text includes the client's input. The connection keeps running.
-- **Still uncertain:** the routing change will add `offer`, `answer` and `ice_candidate` to this enum.
+- **Chosen:** a separate `ClientMessage` enum with the same `#[serde(tag = "type", rename_all = "snake_case")]` scheme (D8). It holds only what a browser may send: it already holds the relay messages (`offer`, `answer`, `ice_candidate`, from `docs/specs/2026-12-08_signaling-relay.md`), and this change adds `set_name`. A browser can then never send a server-only message such as `welcome`. A frame that fails is skipped and logged at debug with a fixed category only: "unparseable client message", or "binary frame" (the categories the signaling relay already uses). The serde error is never formatted into a log, because its text includes the client's input. The connection keeps running.
+- **Still uncertain:** nothing.
 
 ### 9. Display rules in the page
 
