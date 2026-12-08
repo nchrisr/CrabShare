@@ -22,7 +22,7 @@ Casing rule: `CrabShare` everywhere a human reads it, `crabshare` everywhere a m
 
 - [x] **M0 — Skeleton.** axum server, `/ws` route, static file serving, tracing.
 - [x] **M1 — Peer registry.** Subnet grouping, per-subnet peer map, `Peer` struct, per-peer channel, `SignalingMessage` enum.
-- [ ] **M2 — Signaling works.** Server parses incoming messages, routes offer/answer/ICE to the target peer, broadcasts join/leave within a subnet. Testable with two browser tabs / `websocat`.
+- [x] **M2 — Signaling works.** Server parses incoming messages, routes offer/answer/ICE to the target peer, broadcasts join/leave within a subnet. Testable with two browser tabs / `websocat`.
 - [ ] **M3 — Frontend discovers peers.** Minimal page: connects to `/ws`, shows a list of peers on your subnet updating live.
 - [ ] **M4 — WebRTC DataChannel between two browsers.** Offer/answer/ICE exchange through the server; a DataChannel opens; send a "hello".
 - [ ] **M5 — Text sharing (must).** Paste or copy text on one device, it appears on another device on the same network. This is the first milestone where the tool is actually useful to someone, and the shortest path to a demo — prioritise it over file sharing.

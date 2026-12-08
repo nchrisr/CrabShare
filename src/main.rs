@@ -1,4 +1,5 @@
 mod device;
+mod limits;
 mod messages;
 mod origin;
 mod peer;
@@ -7,7 +8,7 @@ mod subnet;
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use axum::Router;
 use axum::extract::RawQuery;
@@ -24,9 +25,10 @@ use tower_http::services::ServeDir;
 use uuid::Uuid;
 
 use crate::device::connecting_device_kind;
-use crate::messages::SignalingMessage;
+use crate::limits::MessageBudget;
+use crate::messages::{ClientMessage, SignalingMessage};
 use crate::origin::{REFUSALS, check_upgrade_origin};
-use crate::peer::{Peer, PeerMap, remove_peer, send_to_each};
+use crate::peer::{Peer, PeerMap, find_recipient, remove_peer, send_to_each, send_to_one};
 use crate::subnet::subnet_key;
 
 const HOST: &str = "0.0.0.0";
@@ -35,6 +37,10 @@ const DEFAULT_MAX_MESSAGE_COUNT: usize = 32;
 const SOCKET_WRITE_TIMEOUT: Duration = Duration::from_secs(10);
 /// Largest WebSocket message or frame a client may send. Signaling needs a few KB.
 const MAX_INCOMING_MESSAGE_BYTES: usize = 16 * 1024;
+/// Text frames a client may send at once, and per second after that.
+/// A connection to one peer takes about 20; this allows several at once.
+const MESSAGE_BURST: u32 = 100;
+const MESSAGE_PER_SECOND: u32 = 20;
 
 #[tokio::main]
 async fn main() {
@@ -161,6 +167,9 @@ async fn ws_handler(
             SignalingMessage::PeerJoined { peer_id: peer_id },
         );
 
+        let mut message_budget =
+            MessageBudget::new(MESSAGE_BURST, MESSAGE_PER_SECOND, Instant::now());
+
         loop {
             tokio::select! {
                 from_browser = socket.recv() => {
@@ -168,10 +177,30 @@ async fn ws_handler(
                         None => break,
                         Some(Err(error)) => {
                             if is_message_too_large(error) {
-                                tracing::info!("Peer {} sent a message too large, closing", peer_id);
+                                tracing::info!(
+                                    "Peer {} sent a message too large, closing",
+                                    peer_id
+                                );
                             }
                             break;
                         }
+                        Some(Ok(Message::Text(text))) => {
+                            if message_budget.try_take(Instant::now()) {
+                                let text = text.as_str();
+                                handle_client_message(&peers, &subnet, peer_id, text).await;
+                            } else if let Some(count) = message_budget.record_drop() {
+                                tracing::debug!(
+                                    "Peer {} is over its message budget, {} dropped",
+                                    peer_id,
+                                    count
+                                );
+                            }
+                        }
+                        Some(Ok(Message::Binary(_))) => {
+                            tracing::debug!("Peer {} sent a binary frame, skipped", peer_id);
+                        }
+                        // axum answers pings itself. After a close frame the next recv()
+                        // returns None, which ends the loop.
                         Some(Ok(_)) => {},
                     }
                 }
@@ -217,6 +246,40 @@ async fn ws_handler(
     })
 }
 
+/// Acts on one text frame from a client. Bad input is logged by category and skipped.
+async fn handle_client_message(peers: &PeerMap, subnet: &str, sender: Uuid, text: &str) {
+    // Never log the parse error: serde's message can quote the input.
+    let Ok(message) = serde_json::from_str::<ClientMessage>(text) else {
+        tracing::debug!(
+            "Peer {} sent an unparseable client message, skipped",
+            sender
+        );
+        return;
+    };
+    let type_name = message.type_name();
+
+    let Some((to, relayed)) = message.into_relay(sender) else {
+        return;
+    };
+
+    let recipient = {
+        let map = peers.lock().await;
+        find_recipient(&map, subnet, sender, to)
+    };
+    let Some(inbox_sender) = recipient else {
+        tracing::debug!(
+            "Peer {} sent {} to a peer not in its group, dropped",
+            sender,
+            type_name
+        );
+        return;
+    };
+
+    if send_to_one(to, &inbox_sender, relayed) {
+        tracing::debug!("Peer {} sent {} to peer {}", sender, type_name, to);
+    }
+}
+
 /// Whether a receive error means the client went over `MAX_INCOMING_MESSAGE_BYTES`.
 fn is_message_too_large(error: axum::Error) -> bool {
     // axum wraps tungstenite's error, so unwrap it and check for a capacity error.
@@ -225,4 +288,87 @@ fn is_message_too_large(error: axum::Error) -> bool {
         inner.downcast_ref::<tungstenite::Error>(),
         Some(tungstenite::Error::Capacity(_))
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use tokio::sync::mpsc::Receiver;
+
+    use super::*;
+
+    /// Adds a peer to `subnet` and returns its ID and the receiving end of its inbox.
+    async fn add_peer(peers: &PeerMap, subnet: &str) -> (Uuid, Receiver<SignalingMessage>) {
+        let (inbox_sender, inbox) = mpsc::channel::<SignalingMessage>(4);
+        let id = Uuid::new_v4();
+        let peer = Peer {
+            id: id,
+            inbox_sender: inbox_sender,
+        };
+        let mut map = peers.lock().await;
+        map.entry(subnet.to_string()).or_default().insert(id, peer);
+        (id, inbox)
+    }
+
+    fn offer_json(to: Uuid, from: &str) -> String {
+        format!(r#"{{"type":"offer","from":"{from}","to":"{to}","sdp":"v=0"}}"#)
+    }
+
+    #[tokio::test]
+    async fn relays_with_the_real_sender_id() {
+        let peers: PeerMap = Arc::new(Mutex::new(HashMap::new()));
+        let (a, _a_inbox) = add_peer(&peers, "192_168_1").await;
+        let (b, mut b_inbox) = add_peer(&peers, "192_168_1").await;
+        let forged = Uuid::new_v4();
+
+        handle_client_message(&peers, "192_168_1", a, &offer_json(b, &forged.to_string())).await;
+
+        match b_inbox.try_recv() {
+            Ok(SignalingMessage::Offer { from, to, sdp }) => {
+                assert_eq!(from, a);
+                assert_eq!(to, b);
+                assert_eq!(sdp, "v=0");
+            }
+            other => panic!("expected an offer, got {:?}", other.map(|m| m.type_name())),
+        }
+    }
+
+    #[tokio::test]
+    async fn never_relays_to_another_group() {
+        let peers: PeerMap = Arc::new(Mutex::new(HashMap::new()));
+        let (a, _a_inbox) = add_peer(&peers, "192_168_1").await;
+        let (other, mut other_inbox) = add_peer(&peers, "10_0_0").await;
+
+        handle_client_message(&peers, "192_168_1", a, &offer_json(other, "x")).await;
+
+        assert!(other_inbox.try_recv().is_err());
+    }
+
+    #[tokio::test]
+    async fn never_relays_to_the_sender_itself() {
+        let peers: PeerMap = Arc::new(Mutex::new(HashMap::new()));
+        let (a, mut a_inbox) = add_peer(&peers, "192_168_1").await;
+
+        handle_client_message(&peers, "192_168_1", a, &offer_json(a, "x")).await;
+
+        assert!(a_inbox.try_recv().is_err());
+    }
+
+    #[tokio::test]
+    async fn bad_input_reaches_nobody() {
+        let peers: PeerMap = Arc::new(Mutex::new(HashMap::new()));
+        let (a, mut a_inbox) = add_peer(&peers, "192_168_1").await;
+        let (b, mut b_inbox) = add_peer(&peers, "192_168_1").await;
+        let bad = [
+            "not json".to_string(),
+            format!(r#"{{"type":"welcome","peer_id":"{b}","peers":[]}}"#),
+            format!(r#"{{"type":"peer_left","peer_id":"{a}"}}"#),
+        ];
+
+        for text in bad {
+            handle_client_message(&peers, "192_168_1", a, &text).await;
+        }
+
+        assert!(a_inbox.try_recv().is_err());
+        assert!(b_inbox.try_recv().is_err());
+    }
 }

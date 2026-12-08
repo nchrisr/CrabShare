@@ -19,8 +19,8 @@ watch:
 
 ## Invariants (always true)
 - The server assigns every peer ID (`Uuid::new_v4` in the `/ws` handler). A client never chooses its own.
-- When relaying, `from` is overwritten with the sender's real peer ID, whatever the client sent.
-- A message goes to `to` only if `to` is in the sender's own subnet group. An unknown `to` is dropped and logged by type.
+- When relaying, `from` is the sender's real peer ID. `ClientMessage` has no `from` field, so a client value can't get through (D8).
+- A message goes to `to` only if `to` is another peer in the sender's own subnet group, which comes from the connection, never the message. An unknown `to`, a peer in another group and the sender itself are dropped alike and logged by type.
 - A `/ws` request with an `Origin` header is upgraded only if `Host` is an IP literal, `localhost` or a `.local` name and `Origin` names the same authority (D15). Refused requests never get a peer ID.
 - `welcome` is the first message every peer receives, queued before the peer is visible to anyone else.
 
@@ -30,10 +30,10 @@ watch:
 - Looking up a recipient by a client-supplied `to`.
 
 ## How it breaks
-- No incidents yet. Routing of `offer`, `answer` and `ice_candidate` isn't built (M2).
+- No incidents yet.
 
 ## Checks
-- **Programs:** unit tests in `src/peer.rs` and `src/origin.rs`. The origin tests cover the rules, not the wiring: a `curl` upgrade with a foreign `Origin` must get 403.
+- **Programs:** unit tests in `src/peer.rs` (`find_recipient`) and `src/origin.rs`, and `#[tokio::test]`s on `handle_client_message` in `src/main.rs` (real `from`, no cross-group or self delivery, bad input reaches nobody). The origin tests cover the rules, not the wiring: a `curl` upgrade with a foreign `Origin` must get 403.
 - **Keep in step:** a change to the host rule in `src/origin.rs` updates `isServableHostname` in `static/app.js` to match.
 - **Reviewer:** for each new message path: can a client make it claim another `from`? Can it reach a peer in another subnet group? What happens with an unknown or stale `to`?
 
