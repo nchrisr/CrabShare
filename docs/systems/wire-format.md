@@ -28,7 +28,7 @@ watch:
 - No incidents yet.
 
 ## Checks
-- **Programs:** none yet. A round-trip test per variant would pin the JSON shape.
+- **Programs:** tests in `src/messages.rs`: `type_name` matches the tag for both enums, `ClientMessage` rejects server-only and unknown types and ignores a client `from`, and the JSON of a relayed `offer` is pinned. Pin each new variant the same way.
 - **Reviewer:** show the JSON before and after for each changed variant. What does an old client do with the new shape?
 
 ## Briefing

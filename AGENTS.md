@@ -14,9 +14,10 @@ Write `CrabShare` where a human reads it and `crabshare` where a machine reads i
 src/main.rs        entry point, router, /ws handler
 src/peer.rs        Peer, the shared PeerMap, remove_peer(), send_to_each()
 src/subnet.rs      subnet_key(): how peers are grouped
+src/limits.rs      MessageBudget: the per-connection limit on incoming messages
 src/device.rs      device type from the ?device= query or the User-Agent
 src/origin.rs      check_upgrade_origin(): which browser pages may open /ws
-src/messages.rs    SignalingMessage and DeviceKind, the WebSocket wire format
+src/messages.rs    SignalingMessage, ClientMessage and DeviceKind: the wire format
 static/            frontend (plain HTML/CSS/JS), served as the router's fallback
 landing/           the public landing page, deployed from main (D13)
 docs/ROADMAP.md    milestones, in order

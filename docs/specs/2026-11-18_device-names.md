@@ -46,7 +46,7 @@
 
 - **Options:** (a) no limit beyond "ignore if unchanged"; (b) at most one accepted rename per second, others ignored; (c) the same, but keep the latest and send it when the second is up.
 - **Chosen:** (b). Without a limit, a tab alternating between two names makes the server send a `peer_updated` to every peer for every frame, filling their inboxes so real `peer_joined`, `peer_left` and, later, connection setup messages get dropped. (c) needs a timer in the connection loop; (b) is enough because the page only sends `set_name` when someone submits a new name. An ignored rename is logged at debug by peer ID.
-- **Still uncertain:** a general limit on incoming frames per connection is still needed and belongs with the routing change.
+- **Still uncertain:** nothing. The general limit on incoming frames per connection is `MessageBudget`, added by `docs/specs/2026-12-08_signaling-relay.md` (decision 10); `set_name` frames count against it too.
 
 ### 7. Additive wire changes, so open tabs keep working
 
@@ -62,7 +62,7 @@
 ### 8. Parsing client messages safely
 
 - **Options:** parse each text frame into `SignalingMessage`, or into a separate client-to-server enum.
-- **Chosen:** a separate `ClientMessage` enum with the same `#[serde(tag = "type", rename_all = "snake_case")]` scheme (D8). It holds only what a browser may send: `set_name` now, and later the relay messages. A browser can then never send a server-only message such as `welcome`. A frame that fails is skipped and logged at debug with a fixed category only: "not JSON or unknown type", or "binary frame". The serde error is never formatted into a log, because its text includes the client's input. The connection keeps running.
+- **Chosen:** a separate `ClientMessage` enum with the same `#[serde(tag = "type", rename_all = "snake_case")]` scheme (D8). It holds only what a browser may send: `set_name` now, and later the relay messages. A browser can then never send a server-only message such as `welcome`. A frame that fails is skipped and logged at debug with a fixed category only: "unparseable client message", or "binary frame" (the categories the signaling relay already uses). The serde error is never formatted into a log, because its text includes the client's input. The connection keeps running.
 - **Still uncertain:** the routing change will add `offer`, `answer` and `ice_candidate` to this enum.
 
 ### 9. Display rules in the page
@@ -93,7 +93,7 @@
 - `Welcome` gains `device: DeviceKind` and `peer_details: Vec<PeerInfo>`.
 - `PeerJoined` gains `device: DeviceKind` and `name: Option<String>`.
 - New variant `PeerUpdated { peer_id: Uuid, name: Option<String> }`; `type_name()` gains `"peer_updated"`.
-- New `enum ClientMessage { SetName { name: String } }`, deserialize only, with its own `type_name()`.
+- `ClientMessage` already exists (signaling relay spec). Add `SetName { name: String }` and its `type_name()` arm; `into_relay` returns `None` for it. `handle_client_message` in `src/main.rs` gets a `SetName` arm before the relay path.
 
 `src/peer.rs`
 - `Peer` gains `device: DeviceKind`, `name: Option<String>` and `last_rename: Option<Instant>`, and a method `fn info(&self) -> PeerInfo`.

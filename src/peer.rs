@@ -39,6 +39,46 @@ pub fn remove_peer(
     subnet_map.values().cloned().collect()
 }
 
+/// The inbox of `to` if it is a peer in `subnet` other than `sender`; else `None`.
+/// Another subnet and an unknown ID look the same, so the relay reveals nothing.
+pub fn find_recipient(
+    peers: &HashMap<String, HashMap<Uuid, Peer>>,
+    subnet: &str,
+    sender: Uuid,
+    to: Uuid,
+) -> Option<mpsc::Sender<SignalingMessage>> {
+    if to == sender {
+        return None;
+    }
+    let recipient = peers.get(subnet)?.get(&to)?;
+    Some(recipient.inbox_sender.clone())
+}
+
+/// Sends `message` to one peer without waiting; false if its inbox is full or closed.
+/// Logs at debug, not warn: a hostile peer can fill a victim's inbox on purpose.
+pub fn send_to_one(
+    recipient: Uuid,
+    inbox_sender: &mpsc::Sender<SignalingMessage>,
+    message: SignalingMessage,
+) -> bool {
+    let type_name = message.type_name();
+    match inbox_sender.try_send(message) {
+        Ok(()) => true,
+        Err(TrySendError::Full(_)) => {
+            tracing::debug!("inbox of peer {} is full, dropped {}", recipient, type_name);
+            false
+        }
+        Err(TrySendError::Closed(_)) => {
+            tracing::debug!(
+                "peer {} already disconnected, skipped {}",
+                recipient,
+                type_name
+            );
+            false
+        }
+    }
+}
+
 /// Sends `message` to each recipient without waiting; returns how many got it.
 pub fn send_to_each(recipients: Vec<Peer>, message: SignalingMessage) -> usize {
     let mut sent = 0;
@@ -224,5 +264,82 @@ mod tests {
         );
 
         assert_eq!(sent, 1);
+    }
+
+    // find_recipient
+
+    #[test]
+    fn find_recipient_finds_a_peer_in_the_same_subnet() {
+        let (a, _a_inbox) = test_peer(1);
+        let (b, mut b_inbox) = test_peer(1);
+        let map = test_map(vec![("192_168_1", vec![&a, &b])]);
+
+        let found = find_recipient(&map, "192_168_1", a.id, b.id)
+            .expect("b is on a's subnet, so it should be found");
+
+        // The returned Sender must lead to b's inbox.
+        found
+            .try_send(SignalingMessage::PeerLeft { peer_id: a.id })
+            .unwrap();
+        assert!(b_inbox.try_recv().is_ok());
+    }
+
+    #[test]
+    fn find_recipient_never_crosses_subnets() {
+        let (a, _a_inbox) = test_peer(1);
+        let (other, _other_inbox) = test_peer(1);
+        let map = test_map(vec![("192_168_1", vec![&a]), ("10_0_0", vec![&other])]);
+
+        assert!(find_recipient(&map, "192_168_1", a.id, other.id).is_none());
+    }
+
+    #[test]
+    fn find_recipient_rejects_unknown_ids_and_the_sender_itself() {
+        let (a, _a_inbox) = test_peer(1);
+        let map = test_map(vec![("192_168_1", vec![&a])]);
+
+        assert!(find_recipient(&map, "192_168_1", a.id, Uuid::new_v4()).is_none());
+        assert!(find_recipient(&map, "192_168_1", a.id, a.id).is_none());
+        assert!(find_recipient(&map, "no_such_subnet", a.id, a.id).is_none());
+    }
+
+    // send_to_one
+
+    #[test]
+    fn send_to_one_delivers() {
+        let (a, mut a_inbox) = test_peer(1);
+        let id = Uuid::new_v4();
+
+        assert!(send_to_one(
+            a.id,
+            &a.inbox_sender,
+            SignalingMessage::PeerLeft { peer_id: id }
+        ));
+        assert!(
+            matches!(a_inbox.try_recv(), Ok(SignalingMessage::PeerLeft { peer_id }) if peer_id == id)
+        );
+    }
+
+    #[test]
+    fn send_to_one_returns_false_on_a_full_inbox_without_waiting() {
+        let (a, _a_inbox) = test_peer(1);
+        let message = SignalingMessage::PeerLeft {
+            peer_id: Uuid::new_v4(),
+        };
+        assert!(send_to_one(a.id, &a.inbox_sender, message.clone()));
+
+        // If send_to_one waited for room, this test would hang here.
+        assert!(!send_to_one(a.id, &a.inbox_sender, message));
+    }
+
+    #[test]
+    fn send_to_one_returns_false_on_a_closed_inbox() {
+        let (a, a_inbox) = test_peer(1);
+        drop(a_inbox);
+
+        let message = SignalingMessage::PeerLeft {
+            peer_id: Uuid::new_v4(),
+        };
+        assert!(!send_to_one(a.id, &a.inbox_sender, message));
     }
 }
