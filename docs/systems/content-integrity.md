@@ -5,8 +5,8 @@ involvement: teach-me
 owns:
   - 'crabshare-core/*'
 watch:
-  - 'crabshare_core::|^\+?crabshare-core *='
-  - '[Mm]erkle|[Cc]ontent_?[Ii]d|[Ff]ile_?[Hh]ash'
+  - 'crabshare[-_]core'
+  - '[Mm]erkle|[Cc]ontent_?[Ii]d|([Ff]ile|[Rr]oot|[Cc]hunk)_?[Hh]ash'
 ---
 
 # Content integrity
