@@ -4,9 +4,9 @@ Where the project is going, in order. Tick items here as they land.
 
 Items marked **must** are commitments, not ideas.
 
-## Now — rename to CrabShare (must)
+## Done — rename to CrabShare
 
-The project was called shareDrop. That name belongs to an existing WebRTC file-transfer project — [sharedrop.io](https://github.com/sharedropio/sharedrop), ~10.7k stars, same premise, acquired by LimeWire in 2025. Rename while the repo has no visibility and the cost is six files.
+The project was called shareDrop. That name belongs to an existing WebRTC file-transfer project — [sharedrop.io](https://github.com/sharedropio/sharedrop), ~10.7k stars, same premise, acquired by LimeWire in 2025. This project was renamed early, while the repo had no visibility and the cost was six files.
 
 Casing rule: `CrabShare` everywhere a human reads it, `crabshare` everywhere a machine reads it (crate, binary, directory, repo slug, domain).
 
@@ -23,7 +23,7 @@ Casing rule: `CrabShare` everywhere a human reads it, `crabshare` everywhere a m
 - [x] **M0 — Skeleton.** axum server, `/ws` route, static file serving, tracing.
 - [x] **M1 — Peer registry.** Subnet grouping, per-subnet peer map, `Peer` struct, per-peer channel, `SignalingMessage` enum.
 - [x] **M2 — Signaling works.** Server parses incoming messages, routes offer/answer/ICE to the target peer, broadcasts join/leave within a subnet. Testable with two browser tabs / `websocat`.
-- [ ] **M3 — Frontend discovers peers.** Minimal page: connects to `/ws`, shows a list of peers on your subnet updating live.
+- [x] **M3 — Frontend discovers peers.** Minimal page: connects to `/ws`, shows a list of peers on your subnet updating live.
 - [ ] **M4 — WebRTC DataChannel between two browsers.** Offer/answer/ICE exchange through the server; a DataChannel opens; send a "hello". Decide first whether answering an offer needs the person's consent: any peer in the group can send one, and answering tells it this device's local addresses.
 - [ ] **M5 — Text sharing (must).** Paste or copy text on one device, it appears on another device on the same network. This is the first milestone where the tool is actually useful to someone, and the shortest path to a demo — prioritise it over file sharing.
 - [ ] **M6 — File sharing.** Chunked file send over the DataChannel with progress. The receiver writes chunks to disk as they arrive (never the whole file in memory), checks each chunk against the file's Merkle tree, and can resume an interrupted transfer by requesting only missing chunks. Uses `crabshare-core` compiled to WebAssembly (D10).
@@ -32,9 +32,9 @@ Casing rule: `CrabShare` everywhere a human reads it, `crabshare` everywhere a m
 
 ## Parallel track: `crabshare-core`
 
-The file-verification library from D10. It doesn't depend on browser work, so it can be built alongside M3 to M5. It must be ready before M6.
+The file-verification library from D10. It doesn't depend on browser work, so it can be built alongside M4 and M5. It must be ready before M6.
 
-- [ ] **Workspace split.** Turn the repo into a Cargo workspace: the existing server crate plus `crabshare-core`. Starts after M2.
+- [ ] **Workspace split.** Turn the repo into a Cargo workspace: the existing server crate plus `crabshare-core`. Ready to start: M2 is done.
 - [ ] **Content hashing.** A hasher abstraction with more than one implementation, and a content ID type that identifies a file by its hash.
 - [ ] **Merkle tree.** Build a root from chunk hashes, produce inclusion proofs, verify a chunk against a root. Tested natively with `cargo test`.
 - [ ] **WebAssembly build.** Compile `crabshare-core` to Wasm and expose it to the frontend through `wasm-bindgen`. Needed for M6.

@@ -4,7 +4,7 @@ A file and text sharing tool for devices on the same network, built with a Rust 
 
 Privacy is the point. Files and text travel directly between browsers, encrypted in transit. The server only introduces devices to each other: it never sees, stores, or logs what you share.
 
-**Status:** early development. Devices on the same network already find each other; sending text and files between them is being built. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+**Status:** early development. Devices on the same network already find each other, and the server can pass connection details between them. Connecting browsers directly and sending text and files is being built. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## How it works
 
@@ -30,7 +30,7 @@ Devices connect to a signaling server. Peers discover each other automatically b
 
 - **The server** keeps the list of connected devices, grouped by network. Devices only ever see others on their own network.
 - **Each device** gets a `welcome` with the devices already there when it connects, then a `peer_joined` or `peer_left` whenever that changes.
-- **To share**, two devices swap WebRTC connection details through the server, then open a direct, encrypted connection. Files and text go over that connection and never touch the server.
+- **To share** (being built), two devices swap WebRTC connection details through the server, then open a direct, encrypted connection. Files and text go over that connection and never touch the server.
 
 ## Stack
 
@@ -40,11 +40,13 @@ Devices connect to a signaling server. Peers discover each other automatically b
 
 ## Running locally
 
+From the root of the repo:
+
 ```bash
 cargo run
 ```
 
-Then open `http://localhost:3000` in your browser. From another device on the same network, open `http://<this machine's LAN IP>:3000` or its `.local` name. Domain names and reverse proxies aren't supported yet: the server refuses browsers that reach it any other way.
+Then open `http://localhost:3000` in your browser. From another device on the same network, open `http://<this machine's LAN IP>:3000` or its `.local` name. Domain names and reverse proxies aren't supported yet: the server refuses browsers that reach it any other way. Devices need an IPv4 address; IPv6 isn't supported yet.
 
 ## Development
 
@@ -52,6 +54,7 @@ Then open `http://localhost:3000` in your browser. From another device on the sa
 cargo fmt --check                                     # formatting
 cargo clippy --locked --all-targets -- -D warnings    # lints
 cargo test --locked                                   # tests
+python3 scripts/doc-refs-check.py                     # docs point at real files
 ```
 
 CI runs these on every pull request. The Rust version is pinned in `rust-toolchain.toml`, and `rustup` installs it on first use.
