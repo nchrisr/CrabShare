@@ -147,6 +147,8 @@ Status legend: **settled** — deliberate, change only with a good reason. **fir
 
 **Timing.** The workspace split happens when work on `crabshare-core` starts, after M2. The Wasm build is needed from M6 (file sharing). Nothing changes before then.
 
+**Split done.** The server crate stays at the repo root under its existing name, `crabshare`, instead of moving to its own folder as `server`: moving it would break file paths and history without changing what gets built, and renaming it would rename the program and the names in its log lines. The server doesn't depend on `crabshare-core`. From `docs/specs/2026-12-25_workspace-split.md`.
+
 **Name.** `crabshare-core` is a working name. A plain `core` would clash with Rust's built-in `core` library and is reserved on crates.io. The crate may get a standalone name before it is published.
 
 ---

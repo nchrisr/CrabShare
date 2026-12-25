@@ -1,8 +1,20 @@
+[workspace]
+members = ["crabshare-core"]
+# Plain `cargo test` and `cargo clippy` check only these. Without this line they skip
+# `crabshare-core` and still pass.
+default-members = [".", "crabshare-core"]
+# Git worktrees kept inside the repo are separate checkouts, not part of this workspace.
+exclude = [".claude/worktrees"]
+
+[workspace.package]
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
 [package]
 name = "crabshare"
 version = "0.1.0"
-edition = "2024"
-license = "MIT OR Apache-2.0"
+edition.workspace = true
+license.workspace = true
 
 [dependencies]
 axum = { version = "0.8.8", features = ["ws"] }
@@ -17,7 +29,10 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 tungstenite = "0.28.0"
 uuid = { version = "1.23.0", features = ["serde", "v4"] }
 
-[lints.clippy]
+[lints]
+workspace = true
+
+[workspace.lints.clippy]
 # Struct fields are always written `field: value`, even when the names match (see AGENTS.md).
 redundant_field_names = "allow"
 # A panic from client input would end a connection task; `expect` with a reason is the project rule.
