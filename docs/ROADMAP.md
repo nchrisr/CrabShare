@@ -34,7 +34,7 @@ Casing rule: `CrabShare` everywhere a human reads it, `crabshare` everywhere a m
 
 The file-verification library from D10. It doesn't depend on browser work, so it can be built alongside M4 and M5. It must be ready before M6.
 
-- [ ] **Workspace split.** Turn the repo into a Cargo workspace: the existing server crate plus `crabshare-core`. Ready to start: M2 is done.
+- [x] **Workspace split.** Turn the repo into a Cargo workspace: the existing server crate plus `crabshare-core`.
 - [ ] **Content hashing.** A hasher abstraction with more than one implementation, and a content ID type that identifies a file by its hash.
 - [ ] **Merkle tree.** Build a root from chunk hashes, produce inclusion proofs, verify a chunk against a root. Tested natively with `cargo test`.
 - [ ] **WebAssembly build.** Compile `crabshare-core` to Wasm and expose it to the frontend through `wasm-bindgen`. Needed for M6.
