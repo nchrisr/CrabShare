@@ -117,39 +117,36 @@ mod tests {
         }
     }
 
+    /// One test, not two: the bridge from the `log` crate, which tungstenite uses, is
+    /// set up once per process, and two tests in parallel could race on it.
     #[test]
     fn rust_log_cannot_turn_on_library_details() {
-        let buffer = LogBuffer::default();
-        let writer = buffer.clone();
-        let subscriber =
-            capped_subscriber(EnvFilter::new(LOUDEST_RUST_LOG), move || writer.clone());
+        // Control: without the cap, tungstenite's lines do reach the log.
+        let uncapped_buffer = LogBuffer::default();
+        let writer = uncapped_buffer.clone();
+        let uncapped = tracing_subscriber::fmt()
+            .with_env_filter(EnvFilter::new(LOUDEST_RUST_LOG))
+            .with_writer(move || writer.clone())
+            .finish();
+        // `set_default` also installs the bridge.
+        let guard = uncapped.set_default();
+        receive_message_and_close();
+        drop(guard);
 
-        // `set_default` also installs the bridge from the `log` crate, which tungstenite uses.
-        let guard = subscriber.set_default();
+        let lines = uncapped_buffer.detailed_lines();
+        assert!(lines.iter().any(|line| line.contains("tungstenite")));
+
+        // The same traffic with the cap: only our own line is left.
+        let capped_buffer = LogBuffer::default();
+        let writer = capped_buffer.clone();
+        let capped = capped_subscriber(EnvFilter::new(LOUDEST_RUST_LOG), move || writer.clone());
+        let guard = capped.set_default();
         tracing::debug!("our own line");
         receive_message_and_close();
         drop(guard);
 
-        let lines = buffer.detailed_lines();
+        let lines = capped_buffer.detailed_lines();
         assert_eq!(lines.len(), 1, "{lines:?}");
         assert!(lines[0].contains("our own line"));
-    }
-
-    /// Control for the test above: without the cap, tungstenite's lines do reach the log.
-    #[test]
-    fn library_details_show_without_the_cap() {
-        let buffer = LogBuffer::default();
-        let writer = buffer.clone();
-        let subscriber = tracing_subscriber::fmt()
-            .with_env_filter(EnvFilter::new(LOUDEST_RUST_LOG))
-            .with_writer(move || writer.clone())
-            .finish();
-
-        let guard = subscriber.set_default();
-        receive_message_and_close();
-        drop(guard);
-
-        let lines = buffer.detailed_lines();
-        assert!(lines.iter().any(|line| line.contains("tungstenite")));
     }
 }
