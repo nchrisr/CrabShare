@@ -110,7 +110,7 @@ Status legend: **settled** — deliberate, change only with a good reason. **fir
 
 **Client messages** (`ClientMessage`, a separate enum with the same tagging): `offer`, `answer`, `ice_candidate`, each with `to` and its payload. A client can't send a server-only message: it fails to parse. Client messages have no `from`; the server builds the relayed message with the sender's real peer ID, so there is no client identity to forget to overwrite. Unknown fields are ignored (no `deny_unknown_fields`), so a client that sends `from` still works and newer clients can add fields.
 
-**Payloads are opaque strings.** `sdp` is the SDP text; `candidate` is `JSON.stringify(candidate.toJSON())`. The server never reads them (D1), so new browser fields need no server change.
+**Payloads are opaque strings.** `sdp` is the SDP text; `candidate` is `JSON.stringify(candidate.toJSON())`. The server never reads them (D1), so new browser fields need no server change. The end-of-candidates signal (a `null` candidate) isn't sent: browsers shouldn't need it to connect, and M4 confirms this.
 
 **Compatibility.** Adding a variant or an optional field is compatible; clients ignore message types they don't know. Renaming or removing one isn't. From `docs/specs/2026-12-08_signaling-relay.md`.
 

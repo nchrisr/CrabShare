@@ -38,4 +38,4 @@ watch:
 - **Reviewer:** for each new message path: can a client make it claim another `from`? Can it reach a peer in another subnet group? What happens with an unknown or stale `to`?
 
 ## Briefing
-How a message travels from one socket to another, which fields the server trusts and which it overwrites, and 2 or 3 ways a hostile client could try to break it.
+How a message travels from one socket to another, which fields the server takes from the client and which it sets itself, and 2 or 3 ways a hostile client could try to break it.

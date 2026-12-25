@@ -5,6 +5,7 @@ involvement: teach-me
 owns:
   - 'src/subnet.rs'
 watch:
+  - 'subnet_key\('
   - '\.ip\(\)|ConnectInfo\(|IpAddr::V6\('
   - 'headers\.get\(.*(forwarded|real.ip)|from_static\("x-(forwarded|real-ip)'
 ---
