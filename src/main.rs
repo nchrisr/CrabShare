@@ -27,7 +27,7 @@ use uuid::Uuid;
 use crate::device::connecting_device_kind;
 use crate::limits::MessageBudget;
 use crate::messages::{ClientMessage, SignalingMessage};
-use crate::origin::{REFUSALS, check_upgrade_origin};
+use crate::origin::{REFUSALS, RefusalReason, check_upgrade_origin};
 use crate::peer::{Peer, PeerMap, find_recipient, remove_peer, send_to_each, send_to_one};
 use crate::subnet::subnet_key;
 
@@ -37,7 +37,7 @@ const DEFAULT_MAX_MESSAGE_COUNT: usize = 32;
 const SOCKET_WRITE_TIMEOUT: Duration = Duration::from_secs(10);
 /// Largest WebSocket message or frame a client may send. Signaling needs a few KB.
 const MAX_INCOMING_MESSAGE_BYTES: usize = 16 * 1024;
-/// Text frames a client may send at once, and per second after that.
+/// Text and binary messages a client may send at once, and per second after that.
 /// A connection to one peer takes about 20; this allows several at once.
 const MESSAGE_BURST: u32 = 100;
 const MESSAGE_PER_SECOND: u32 = 20;
@@ -81,11 +81,11 @@ async fn ws_handler(
     // Still plain HTTP here, before the 101 response: refuse foreign pages before
     // they get a socket, a group or a peer ID.
     if let Err(reason) = check_upgrade_origin(&headers) {
-        if let Some(count) = REFUSALS.record(reason) {
-            tracing::info!("/ws upgrade refused: {} ({} so far)", reason.label(), count);
-        }
-        return StatusCode::FORBIDDEN.into_response();
+        return refuse(reason);
     }
+    let Some(subnet) = subnet_key(addr) else {
+        return refuse(RefusalReason::NotIpv4);
+    };
 
     // Read the rest of the request and set limits.
     // A header is bytes, not text; a value that isn't visible ASCII counts as missing.
@@ -100,11 +100,6 @@ async fn ws_handler(
 
     ws.on_upgrade(move |mut socket: WebSocket| async move {
         // socket is the live WebSocket connection, handle it here.
-        let Some(subnet) = subnet_key(addr) else {
-            tracing::warn!("Rejected non-IPv4 connection from {}", addr);
-            return;
-        };
-
         let peer_id = Uuid::new_v4();
         tracing::info!("ID: {} assigned to new peer", peer_id);
         tracing::info!(
@@ -184,24 +179,26 @@ async fn ws_handler(
                             }
                             break;
                         }
-                        Some(Ok(Message::Text(text))) => {
-                            if message_budget.try_take(Instant::now()) {
+                        Some(Ok(message @ (Message::Text(_) | Message::Binary(_)))) => {
+                            // Both kinds pay first, so neither can flood the server or its log.
+                            if !message_budget.try_take(Instant::now()) {
+                                if let Some(count) = message_budget.record_drop() {
+                                    tracing::debug!(
+                                        "Peer {} is over its message budget, {} dropped",
+                                        peer_id,
+                                        count
+                                    );
+                                }
+                            } else if let Message::Text(text) = message {
                                 let text = text.as_str();
                                 handle_client_message(&peers, &subnet, peer_id, text).await;
-                            } else if let Some(count) = message_budget.record_drop() {
-                                tracing::debug!(
-                                    "Peer {} is over its message budget, {} dropped",
-                                    peer_id,
-                                    count
-                                );
+                            } else {
+                                tracing::debug!("Peer {} sent a binary frame, skipped", peer_id);
                             }
-                        }
-                        Some(Ok(Message::Binary(_))) => {
-                            tracing::debug!("Peer {} sent a binary frame, skipped", peer_id);
                         }
                         // axum answers pings itself. After a close frame the next recv()
                         // returns None, which ends the loop.
-                        Some(Ok(_)) => {},
+                        Some(Ok(_)) => {}
                     }
                 }
                 from_inbox = inbox.recv() => {
@@ -244,6 +241,14 @@ async fn ws_handler(
         );
         tracing::info!("Peer {} disconnected, {} peers told", peer_id, told);
     })
+}
+
+/// Refuses a `/ws` upgrade: counts it, and logs only the reason's fixed label and the count.
+fn refuse(reason: RefusalReason) -> Response {
+    if let Some(count) = REFUSALS.record(reason) {
+        tracing::info!("/ws upgrade refused: {} ({} so far)", reason.label(), count);
+    }
+    StatusCode::FORBIDDEN.into_response()
 }
 
 /// Acts on one text frame from a client. Bad input is logged by category and skipped.

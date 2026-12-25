@@ -21,7 +21,7 @@ watch:
 - The server assigns every peer ID (`Uuid::new_v4` in the `/ws` handler). A client never chooses its own.
 - When relaying, `from` is the sender's real peer ID. `ClientMessage` has no `from` field, so a client value can't get through (D8).
 - A message goes to `to` only if `to` is another peer in the sender's own subnet group, which comes from the connection, never the message. An unknown `to`, a peer in another group and the sender itself are dropped alike and logged by type.
-- A `/ws` request with an `Origin` header is upgraded only if `Host` is an IP literal, `localhost` or a `.local` name and `Origin` names the same authority (D15). Refused requests never get a peer ID.
+- A `/ws` request with an `Origin` header is upgraded only if `Host` is an IP literal, `localhost` or a `.local` name and `Origin` names the same authority (D15). A client without an IPv4 address is refused too, with or without an `Origin` (D5). Refused requests never get a peer ID.
 - `welcome` is the first message every peer receives, queued before the peer is visible to anyone else.
 
 ## Tripwires (changes that pull you in, even from a trusted area)

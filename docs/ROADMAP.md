@@ -24,7 +24,7 @@ Casing rule: `CrabShare` everywhere a human reads it, `crabshare` everywhere a m
 - [x] **M1 — Peer registry.** Subnet grouping, per-subnet peer map, `Peer` struct, per-peer channel, `SignalingMessage` enum.
 - [x] **M2 — Signaling works.** Server parses incoming messages, routes offer/answer/ICE to the target peer, broadcasts join/leave within a subnet. Testable with two browser tabs / `websocat`.
 - [ ] **M3 — Frontend discovers peers.** Minimal page: connects to `/ws`, shows a list of peers on your subnet updating live.
-- [ ] **M4 — WebRTC DataChannel between two browsers.** Offer/answer/ICE exchange through the server; a DataChannel opens; send a "hello".
+- [ ] **M4 — WebRTC DataChannel between two browsers.** Offer/answer/ICE exchange through the server; a DataChannel opens; send a "hello". Decide first whether answering an offer needs the person's consent: any peer in the group can send one, and answering tells it this device's local addresses.
 - [ ] **M5 — Text sharing (must).** Paste or copy text on one device, it appears on another device on the same network. This is the first milestone where the tool is actually useful to someone, and the shortest path to a demo — prioritise it over file sharing.
 - [ ] **M6 — File sharing.** Chunked file send over the DataChannel with progress. The receiver writes chunks to disk as they arrive (never the whole file in memory), checks each chunk against the file's Merkle tree, and can resume an interrupted transfer by requesting only missing chunks. Uses `crabshare-core` compiled to WebAssembly (D10).
 - [ ] **M7 — Public-hosting readiness (must).** Trusted-proxy handling for client IP (`X-Forwarded-For`), TLS via proxy, IPv6 grouping, basic abuse limits. Blocks M8.

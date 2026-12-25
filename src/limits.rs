@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-/// A per-connection token bucket for incoming client text frames.
+/// A per-connection token bucket for incoming client text and binary messages.
 /// Owned by one connection task, so it needs no lock.
 pub struct MessageBudget {
     /// Time earned per message: one second divided by the refill rate.

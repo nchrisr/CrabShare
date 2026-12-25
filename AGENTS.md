@@ -12,7 +12,7 @@ Write `CrabShare` where a human reads it and `crabshare` where a machine reads i
 
 ```
 src/main.rs        entry point, router, /ws handler
-src/peer.rs        Peer, the shared PeerMap, remove_peer(), send_to_each()
+src/peer.rs        Peer, the shared PeerMap, and the helpers that find, message and remove peers
 src/subnet.rs      subnet_key(): how peers are grouped
 src/limits.rs      MessageBudget: the per-connection limit on incoming messages
 src/device.rs      device type from the ?device= query or the User-Agent
@@ -139,7 +139,7 @@ CI (`.github/workflows/ci.yml`) runs the three commands above with `--locked`, p
 - **No silent casts.** Prefer `try_from` to an `as` cast that can truncate or change sign. `unsafe` needs a `// SAFETY:` comment.
 
 - **Wire format.** `SignalingMessage` is JSON, internally tagged with `#[serde(tag = "type", rename_all = "snake_case")]`. New variants follow the same scheme (D8).
-- **Never trust client-supplied identity.** When relaying, overwrite `from` with the sender's real peer ID, and route to `to` only within the sender's subnet.
+- **Never trust client-supplied identity.** `ClientMessage` has no `from` field; the server sets it from the connection when it builds the relayed message. Never add one. Route to `to` only within the sender's subnet.
 - **Client input must never panic the server.** Log malformed or unknown messages by type only, then skip them. The connection task keeps running.
 - **Use `expect` instead of `unwrap` outside tests.** Write the message as what should be true and why, so a crash explains itself: `.expect("subnet map should exist because it was just created")`.
 - **Peer map lock.** Take the lock inside an explicit `{ }` block and never `.await` while holding it. To message other peers, clone their `Sender`s inside the block and send after the block ends.
