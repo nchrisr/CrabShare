@@ -44,7 +44,7 @@ Where to look: `https://crates.io/api/v1/crates/<crate>`. Any flag goes to the o
 
 ## Checks
 - **Programs:** `scripts/deps-check.sh <base>` lists new and changed crates and runs OSV-Scanner on `Cargo.lock`. Dependabot alerts and security updates watch weekly on GitHub.
-- **Reviewer:** the stranger check for each new crate; for each upgrade, is it a major version, and does its changelog mention security or breaking changes?
+- **Reviewer:** the stranger check for each new crate; for each upgrade, is it a major version, and does its changelog mention security or breaking changes? For a crate that handles connections or messages, does the new version log client data at info, warn or error? The cap in `src/logging.rs` doesn't stop those levels (D9).
 
 ## Briefing
 The deps-check output unchanged, then the stranger check per new crate in one line each, and any vulnerability with its severity and fix version.

@@ -121,13 +121,15 @@ Status legend: **settled** — deliberate, change only with a good reason. **fir
 **Decision.** Never persist transferred content on the server. Logging is encouraged for diagnosing problems, with a hard line on what's logged:
 
 - **OK:** connection/disconnection events, peer IDs, subnet keys, message *types*, counts, errors.
-- **Never:** SDP or ICE candidate payloads, file names or sizes, text content, anything from a DataChannel.
+- **Never:** SDP or ICE candidate payloads, file names or sizes, text content, anything from a DataChannel, a client's full address or port, WebSocket close reasons.
 
 **Why.** SDP and ICE contain local IPs and network topology; content is the user's. The public instance must be trustworthy without the user having to take anyone's word for it.
 
 **Message types in logs** come from `SignalingMessage::type_name()`, never from `{:?}`: `Debug` on `Offer`, `Answer` or `IceCandidate` would print the SDP or candidate. From `docs/specs/2026-11-17-peer-left-broadcast.md`.
 
 **Client messages** don't derive `Debug`, so `{:?}` on one doesn't compile. A frame that fails to parse is logged by fixed category only ("unparseable client message"), never with serde's error, which can quote the input. From `docs/specs/2026-12-08_signaling-relay.md`.
+
+**Libraries** log at info and above only, whatever `RUST_LOG` says. Their debug and trace lines can hold client data: tungstenite writes whole messages, SDP included, and close reasons, and `axum::serve` writes client addresses. The cap in `src/logging.rs` covers every library, so a new or updated one is quiet unless we choose otherwise, and it is separate from the `RUST_LOG` filter, where a more specific setting would win. From `docs/specs/2026-12-24_library-log-cap.md`.
 
 ---
 
