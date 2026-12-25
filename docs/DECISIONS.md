@@ -58,11 +58,13 @@ Status legend: **settled** — deliberate, change only with a good reason. **fir
 
 ## D5. IPv6 connections are rejected — first-pass
 
-**Decision.** `subnet_key()` returns `None` for IPv6 and the WebSocket handler closes the connection with a warning.
+**Decision.** `subnet_key()` returns `None` for IPv6, and the `/ws` handler answers `403 Forbidden` before the upgrade, logged like the other refusals: a fixed label and a count, never the address (D15).
 
 **Why.** Kept the first version simple.
 
 **Should revisit.** Many mobile networks and some ISPs are IPv6-first. A key derived from the IPv6 prefix (e.g. /64) would be the equivalent of the /24 grouping. Note that in practice IPv6 clients never reach this check: the server binds `0.0.0.0`, which listens on IPv4 only, so IPv6 connections (including `[::1]`, IPv6 localhost) are refused before they reach the handler. Supporting IPv6 means changing the bind address as well as `subnet_key()`.
+
+**For M7.** The page doesn't explain this refusal: opened at an IPv6 address, it would retry forever. And on a socket that takes both IPv4 and IPv6, IPv4 clients can arrive as `::ffff:a.b.c.d`, which `subnet_key()` treats as IPv6. From `docs/specs/2026-12-24_relay-follow-ups.md`.
 
 ---
 
@@ -88,11 +90,11 @@ Status legend: **settled** — deliberate, change only with a good reason. **fir
 
 **Socket writes** time out after 10 seconds, after which the connection ends and the normal cleanup runs. This only catches a peer that stays connected but stops reading: writes to a peer that vanished usually succeed into the OS send buffer. Vanished peers need a heartbeat, not built yet.
 
-**Full inboxes (relay messages).** `offer`, `answer` and `ice_candidate` also use `try_send` and drop, logged at debug, not warn: a hostile peer can fill a victim's inbox on purpose, and warn lines would let it flood the log. A dropped relay message fails that one connection attempt; the browser retries. Messages from one sender to one recipient keep their order, because each connection handles its socket's messages one at a time and each inbox is first in, first out. An offer always arrives before its candidates; don't spawn a task per message.
+**Full inboxes (relay messages).** `offer`, `answer` and `ice_candidate` also use `try_send` and drop, logged at debug, not warn: a hostile peer can fill a victim's inbox on purpose, and warn lines would let it flood the log. A dropped relay message fails that one connection attempt; the browser retries. The sender isn't told about a dropped message, whether the inbox was full or `to` isn't in its group: `peer_left` already announces a peer that left, and a failed attempt times out in the browser. If M4 needs to tell the two apart, a `relay_failed` message can be added compatibly. Messages from one sender to one recipient keep their order, because each connection handles its socket's messages one at a time and each inbox is first in, first out. An offer always arrives before its candidates; don't spawn a task per message.
 
 **How an inbox fills.** The server takes in a sender's messages as fast as the sender sends them, but a recipient's inbox empties only as fast as the recipient's socket takes them. A fast sender can fill the inbox of a healthy recipient; the write timeout doesn't help, since no single write stalls.
 
-**Message budget.** Each connection has a token bucket (`MessageBudget` in `src/limits.rs`): 100 text frames at once, refilled at 20 per second, checked before a frame is parsed. Over it, frames are dropped and counted, logged at debug on the 1st, 2nd, 4th, 8th... drop; the connection stays open. At that rate one sender can't outpace a recipient that reads normally. But the burst (100) is bigger than an inbox (32): measured with `websocat`, one sender's burst of 300 frames had about 92 pass the budget and about 37 of those dropped at the recipient's full inbox, so for a moment a presence message to that recipient can be dropped too, once per 5 seconds of refill. Several hostile peers at once can do it continuously. A separate presence channel, or a burst no larger than an inbox, would fix it. The numbers are estimates: tune them from M4, revisit for M7.
+**Message budget.** Each connection has a token bucket (`MessageBudget` in `src/limits.rs`): 100 text and binary messages at once, refilled at 20 per second, checked before a message is read. Pings, pongs and the fragments of a split message are not counted. Binary messages within it are logged and skipped, since no client sends them. Over it, messages are dropped and counted, logged at debug on the 1st, 2nd, 4th, 8th... drop; the connection stays open. At that rate one sender can't outpace a recipient that reads normally. But the burst (100) is bigger than an inbox (32): measured with `websocat`, one sender's burst of 300 frames had about 92 pass the budget and about 37 of those dropped at the recipient's full inbox, so for a moment a presence message to that recipient can be dropped too, once per 5 seconds of refill. Several hostile peers at once can do it continuously. A separate presence channel, or a burst no larger than an inbox, would fix it. The numbers are estimates: tune them from M4, revisit for M7.
 
 **Notes.** 32 is arbitrary. Relay decisions from `docs/specs/2026-12-08_signaling-relay.md`.
 
@@ -108,7 +110,7 @@ Status legend: **settled** — deliberate, change only with a good reason. **fir
 
 **Client messages** (`ClientMessage`, a separate enum with the same tagging): `offer`, `answer`, `ice_candidate`, each with `to` and its payload. A client can't send a server-only message: it fails to parse. Client messages have no `from`; the server builds the relayed message with the sender's real peer ID, so there is no client identity to forget to overwrite. Unknown fields are ignored (no `deny_unknown_fields`), so a client that sends `from` still works and newer clients can add fields.
 
-**Payloads are opaque strings.** `sdp` is the SDP text; `candidate` is `JSON.stringify(candidate.toJSON())`. The server never reads them (D1), so new browser fields need no server change.
+**Payloads are opaque strings.** `sdp` is the SDP text; `candidate` is `JSON.stringify(candidate.toJSON())`. The server never reads them (D1), so new browser fields need no server change. The end-of-candidates signal (a `null` candidate) isn't sent: browsers shouldn't need it to connect, and M4 confirms this.
 
 **Compatibility.** Adding a variant or an optional field is compatible; clients ignore message types they don't know. Renaming or removing one isn't. From `docs/specs/2026-12-08_signaling-relay.md`.
 
@@ -215,6 +217,7 @@ Status legend: **settled** — deliberate, change only with a good reason. **fir
 - **`Host` must be an address DNS rebinding can't fake:** an IPv4 or bracketed IPv6 literal, `localhost`, or a `.local` name. With DNS rebinding a hostile site points its own name at a LAN address, so the browser treats the server as that site and `Origin` and `Host` both carry the hostile name; checking `Host` is what stops it. `.local` names are resolved by multicast DNS inside the LAN, so only someone already on the network can point one at an address.
 - **`Origin` must name the same server as `Host`:** `http://` or `https://` followed by exactly the `Host` value, compared case-insensitively. Browsers omit the default port in both. This stops a page on another site connecting straight to the server's address. `Origin: null` fails.
 - **Refused requests** get `403 Forbidden` before the upgrade, so they never get a socket, a group or a peer ID. Logs carry a fixed reason label and a count, only on the 1st, 2nd, 4th, 8th... refusal per reason, never header values or the client address (D9).
+- **Clients without an IPv4 address** are refused the same way, with or without an `Origin` (D5).
 - **The page** checks its own address with the same rule before connecting, and explains how to reach the server instead of retrying, because a browser can't read a 403 on a WebSocket handshake.
 
 **Consequences.** Until M7, browsers are accepted only at an IP address, `localhost` or a `.local` name. Behind a reverse proxy this holds only if the proxy passes the browser's original `Host` through; a proxy that rewrites `Host` (nginx's default, for example) gets every browser refused as an origin mismatch. Real domain names, custom names from a router's DNS or a VPN, bare hostnames, and app shells that send their own origin (`tauri://`, `capacitor://`, `null`) are refused.

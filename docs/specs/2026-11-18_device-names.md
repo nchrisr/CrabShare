@@ -46,7 +46,7 @@
 
 - **Options:** (a) no limit beyond "ignore if unchanged"; (b) at most one accepted rename per second, others ignored; (c) the same, but keep the latest and send it when the second is up.
 - **Chosen:** (b). Without a limit, a tab alternating between two names makes the server send a `peer_updated` to every peer for every frame, filling their inboxes so real `peer_joined`, `peer_left` and, later, connection setup messages get dropped. (c) needs a timer in the connection loop; (b) is enough because the page only sends `set_name` when someone submits a new name. An ignored rename is logged at debug by peer ID.
-- **Still uncertain:** nothing. The general limit on incoming frames per connection is `MessageBudget`, added by `docs/specs/2026-12-08_signaling-relay.md` (decision 10); `set_name` frames count against it too.
+- **Still uncertain:** nothing. The general limit on incoming frames per connection is `MessageBudget`, described in D7; `set_name` frames count against it too.
 
 ### 7. Additive wire changes, so open tabs keep working
 
@@ -62,7 +62,7 @@
 ### 8. Parsing client messages safely
 
 - **Options:** parse each text frame into `SignalingMessage`, or into a separate client-to-server enum.
-- **Chosen:** a separate `ClientMessage` enum with the same `#[serde(tag = "type", rename_all = "snake_case")]` scheme (D8). It holds only what a browser may send: it already holds the relay messages (`offer`, `answer`, `ice_candidate`, from `docs/specs/2026-12-08_signaling-relay.md`), and this change adds `set_name`. A browser can then never send a server-only message such as `welcome`. A frame that fails is skipped and logged at debug with a fixed category only: "unparseable client message", or "binary frame" (the categories the signaling relay already uses). The serde error is never formatted into a log, because its text includes the client's input. The connection keeps running.
+- **Chosen:** a separate `ClientMessage` enum with the same `#[serde(tag = "type", rename_all = "snake_case")]` scheme (D8). It holds only what a browser may send: it already holds the relay messages (`offer`, `answer`, `ice_candidate`, see D8), and this change adds `set_name`. A browser can then never send a server-only message such as `welcome`. A frame that fails is skipped and logged at debug with a fixed category only: "unparseable client message", or "binary frame" (the categories the signaling relay already uses). The serde error is never formatted into a log, because its text includes the client's input. The connection keeps running.
 - **Still uncertain:** nothing.
 
 ### 9. Display rules in the page

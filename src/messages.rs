@@ -274,4 +274,50 @@ mod tests {
             })
         );
     }
+
+    #[test]
+    fn relayed_answer_json_is_pinned() {
+        let from = Uuid::parse_str("00000000-0000-4000-8000-000000000001").unwrap();
+        let to = Uuid::parse_str("00000000-0000-4000-8000-000000000002").unwrap();
+        let message = SignalingMessage::Answer {
+            from: from,
+            to: to,
+            sdp: "v=0".to_string(),
+        };
+
+        let json = serde_json::to_value(&message).unwrap();
+
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "type": "answer",
+                "from": "00000000-0000-4000-8000-000000000001",
+                "to": "00000000-0000-4000-8000-000000000002",
+                "sdp": "v=0",
+            })
+        );
+    }
+
+    #[test]
+    fn relayed_ice_candidate_json_is_pinned() {
+        let from = Uuid::parse_str("00000000-0000-4000-8000-000000000001").unwrap();
+        let to = Uuid::parse_str("00000000-0000-4000-8000-000000000002").unwrap();
+        let message = SignalingMessage::IceCandidate {
+            from: from,
+            to: to,
+            candidate: "candidate:1".to_string(),
+        };
+
+        let json = serde_json::to_value(&message).unwrap();
+
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "type": "ice_candidate",
+                "from": "00000000-0000-4000-8000-000000000001",
+                "to": "00000000-0000-4000-8000-000000000002",
+                "candidate": "candidate:1",
+            })
+        );
+    }
 }

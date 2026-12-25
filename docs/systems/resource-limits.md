@@ -18,7 +18,7 @@ watch:
 ## Invariants (always true)
 - Incoming WebSocket messages and frames are capped at `MAX_INCOMING_MESSAGE_BYTES` (16 KB), set before the upgrade.
 - Each inbox holds at most `DEFAULT_MAX_MESSAGE_COUNT` messages.
-- Each connection may send `MESSAGE_BURST` text frames at once and `MESSAGE_PER_SECOND` after that (`MessageBudget`, D7). Frames over it are dropped, and the count is logged at debug on powers of two only.
+- Each connection may send `MESSAGE_BURST` text and binary messages at once and `MESSAGE_PER_SECOND` after that (`MessageBudget`, D7). Pings, pongs and fragments are not counted. Messages over it are dropped, and the count is logged at debug on powers of two only.
 - Every wait on a client has an end: a timeout, a closed socket, or a dropped connection.
 
 ## Tripwires (changes that pull you in, even from a trusted area)

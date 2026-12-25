@@ -5,6 +5,7 @@ involvement: teach-me
 owns:
   - 'src/subnet.rs'
 watch:
+  - 'subnet_key\('
   - '\.ip\(\)|ConnectInfo\(|IpAddr::V6\('
   - 'headers\.get\(.*(forwarded|real.ip)|from_static\("x-(forwarded|real-ip)'
 ---
@@ -15,7 +16,7 @@ watch:
 **The question this card asks of every change:** after this, could two strangers land in the same group, or two neighbours in different ones?
 
 ## Invariants (always true)
-- Peers are grouped by the `/24` of their IPv4 address (D4). IPv6 gets no group (D5).
+- Peers are grouped by the `/24` of their IPv4 address (D4). IPv6 gets no group and is refused before the upgrade (D5).
 - The address used is the TCP peer address. No header from the client is trusted for it until trusted-proxy handling exists (M7).
 
 ## Tripwires (changes that pull you in, even from a trusted area)

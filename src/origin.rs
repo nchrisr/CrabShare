@@ -1,6 +1,7 @@
 //! Which browser pages may open `/ws`: only the server's own page, reached by an address
 //! that DNS rebinding can't fake. Requests without an `Origin` header (tools, native
 //! clients) are not browsers and pass. See D15 in `docs/DECISIONS.md`.
+//! Also holds the reasons and counts for every `/ws` refusal.
 
 use std::net::{Ipv4Addr, Ipv6Addr};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -17,6 +18,8 @@ pub enum RefusalReason {
     OriginMismatch,
     /// A header is missing, repeated or unreadable.
     MalformedHeaders,
+    /// The client's address isn't IPv4, so it has no peer group (D5).
+    NotIpv4,
 }
 
 impl RefusalReason {
@@ -25,6 +28,7 @@ impl RefusalReason {
             RefusalReason::HostNotAllowed => "host not allowed",
             RefusalReason::OriginMismatch => "origin mismatch",
             RefusalReason::MalformedHeaders => "malformed headers",
+            RefusalReason::NotIpv4 => "not an IPv4 address",
         }
     }
 
@@ -33,6 +37,7 @@ impl RefusalReason {
             RefusalReason::HostNotAllowed => 0,
             RefusalReason::OriginMismatch => 1,
             RefusalReason::MalformedHeaders => 2,
+            RefusalReason::NotIpv4 => 3,
         }
     }
 }
@@ -170,13 +175,13 @@ fn origin_authority(origin: &str) -> Option<&str> {
 
 /// Counts refusals per reason, so a hostile page retrying in a loop can't flood the log.
 pub struct RefusalCounts {
-    counts: [AtomicU64; 3],
+    counts: [AtomicU64; 4],
 }
 
 impl RefusalCounts {
     pub const fn new() -> Self {
         RefusalCounts {
-            counts: [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)],
+            counts: [const { AtomicU64::new(0) }; 4],
         }
     }
 
@@ -340,6 +345,24 @@ mod tests {
             check_upgrade_origin(&map),
             Err(RefusalReason::MalformedHeaders)
         );
+    }
+
+    #[test]
+    fn each_reason_has_its_own_label_and_counter() {
+        let reasons = [
+            RefusalReason::HostNotAllowed,
+            RefusalReason::OriginMismatch,
+            RefusalReason::MalformedHeaders,
+            RefusalReason::NotIpv4,
+        ];
+        let counts = RefusalCounts::new();
+        let mut labels = Vec::new();
+        for reason in reasons {
+            // A shared counter would return 2 here for the second reason.
+            assert_eq!(counts.record(reason), Some(1));
+            assert!(!labels.contains(&reason.label()));
+            labels.push(reason.label());
+        }
     }
 
     #[test]
