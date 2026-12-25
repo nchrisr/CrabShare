@@ -15,6 +15,7 @@ src/main.rs        entry point, router, /ws handler
 src/peer.rs        Peer, the shared PeerMap, and the helpers that find, message and remove peers
 src/subnet.rs      subnet_key(): how peers are grouped
 src/limits.rs      MessageBudget: the per-connection limit on incoming messages
+src/logging.rs     logging setup, and the cap that keeps library lines at info and above
 src/device.rs      device type from the ?device= query or the User-Agent
 src/origin.rs      check_upgrade_origin(): which browser pages may open /ws
 src/messages.rs    SignalingMessage, ClientMessage and DeviceKind: the wire format
@@ -96,6 +97,7 @@ RUST_LOG=debug cargo run   # default log level is info
 ```
 
 - `static/` is resolved relative to the current directory, so `cargo run` from anywhere else serves 404s.
+- `RUST_LOG` below info affects CrabShare's own lines only; libraries never log below info (D9).
 - Host and port are constants in `src/main.rs`. There is no config file or env var for them yet.
 - From another device on the LAN, open `http://<host's LAN IP>:3000`.
 - Only IPv4 clients are accepted (D5).
@@ -120,7 +122,7 @@ CI (`.github/workflows/ci.yml`) runs the three commands above with `--locked`, p
 ### Hard constraints
 
 - **The server never stores or inspects transferred content.** It relays signaling only (D1).
-- **Logging.** Allowed: connection events, peer IDs, subnet keys, message *types*, counts, errors. Never logged: SDP or ICE payloads, file names or sizes, text content, anything from a DataChannel (D9).
+- **Logging.** Allowed: connection events, peer IDs, subnet keys, message *types*, counts, errors. Never logged: SDP or ICE payloads, file names or sizes, text content, anything from a DataChannel, a client's full address or port, WebSocket close reasons (D9).
 - **The backend is Rust.** Web technologies are used in `static/` only (D2). File hashing and verification in the browser is also Rust: a `crabshare-core` crate compiled to WebAssembly (D10, not built yet).
 - **File hashes and Merkle roots never go through signaling.** They travel only over the DataChannel (D10).
 - **Both deployment modes are first-class:** self-hosted on a LAN, and a public instance behind a reverse proxy (D3). Behind a proxy, `ConnectInfo` holds the proxy's IP, not the client's. Trusted-proxy handling is not built yet (M7). Until then, browsers are accepted only at an IP address, `localhost` or a `.local` name (D15); loosening the `/ws` Origin and Host check is tier 3.

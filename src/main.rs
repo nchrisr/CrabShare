@@ -1,5 +1,6 @@
 mod device;
 mod limits;
+mod logging;
 mod messages;
 mod origin;
 mod peer;
@@ -52,12 +53,7 @@ async fn main() {
         .with_state(peers);
 
     let address = format!("{}:{}", HOST, PORT);
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
-        )
-        .init();
+    logging::init();
 
     let listener = TcpListener::bind(&address)
         .await
