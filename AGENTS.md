@@ -107,7 +107,7 @@ RUST_LOG=debug cargo run   # default log level is info
 ### Test
 
 ```bash
-cargo test                                   # unit tests, in-module under #[cfg(test)]
+cargo test                                   # unit tests; where they go is under "Tests" in Part 2
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
@@ -150,7 +150,7 @@ CI (`.github/workflows/ci.yml`) runs the three commands above with `--locked`, p
 - **Name the target type of a conversion.** Write `Some(x)` or `Ok(x)` rather than `.into()` when wrapping in `Option` or `Result`. In general, avoid `.into()` when the target type isn't visible on the same line.
 - **Struct fields: always write `field: value`,** even when the variable has the same name as the field. Don't use the shorthand. Clippy's `redundant_field_names` lint is turned off in `Cargo.toml` for this.
 - **Imports: one `use` per module path, no nested braces.** For example, `use axum::extract::ws::{WebSocket, WebSocketUpgrade};` rather than one merged `use axum::{...}` tree. Put them in three groups separated by blank lines: `std`, external crates, then `crate`. Stable rustfmt can't enforce either rule, so keep both by hand.
-- **Tests.** Pure functions get unit tests next to them, in the same file's `#[cfg(test)] mod tests`. `subnet_key` in `src/subnet.rs` is the pattern.
+- **Tests.** Pure functions get unit tests. In the server they go at the bottom of the same file, in `#[cfg(test)] mod tests`; `subnet_key` in `src/subnet.rs` is the pattern. In `crabshare-core` they go in their own file, a child of the module they test: `crabshare-core/src/hasher.rs` ends with `#[cfg(test)] mod tests;`, and the tests are in `crabshare-core/src/hasher/tests.rs`.
 - Before committing, run `cargo fmt` and make sure `cargo clippy --all-targets -- -D warnings` passes.
 
 ## Part 3: Working rules
