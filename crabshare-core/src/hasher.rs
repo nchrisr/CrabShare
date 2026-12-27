@@ -1,9 +1,11 @@
 //! The `Hasher` trait and its implementations. bytes in, fingerprint out.
+use std::fmt::Debug;
+
 use sha2::Digest;
 
 // Sized is used to force the implementations of this trait to have their size known at compile time.
 pub trait Hasher: Sized {
-    type Output;
+    type Output: Eq + Copy + Debug + AsRef<[u8]>;
     const NAME: &'static str;
     fn new() -> Self;
     fn update(&mut self, bytes: &[u8]);

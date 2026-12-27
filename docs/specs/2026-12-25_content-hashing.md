@@ -1,7 +1,7 @@
 # Content hashing in `crabshare-core`
 
 **Tier:** 3, item 5: it adds hashing and content IDs.
-**Systems:** content-integrity (teach-me), dependencies (teach-me: two new crates), harness-files (teach-me: a new CI step and `AGENTS.md`).
+**Systems:** content-integrity (teach-me), dependencies (teach-me: three new crates), harness-files (teach-me: a new CI step and `AGENTS.md`).
 **Why:** People need to know that the file they received is the file that was sent. Every later step (checking each chunk, the Merkle tree, resuming a transfer) starts from one operation: bytes in, fingerprint out. This change adds that operation and a type that holds the result. Nothing in the app uses it yet. Chunks, the Merkle tree, the WebAssembly bridge and sending an ID to another device are all left out.
 
 ## Decisions
@@ -23,6 +23,7 @@
 
 - **Options:** (a) a plain 32-byte value; (b) a type tied to its hasher, `ContentId<H>`.
 - **Chosen:** (b). SHA-256 and BLAKE3 IDs are both 32 bytes, so with (a) comparing one with the other compiles and quietly says "different". With (b) it doesn't compile. As text, an ID starts with the hash's name: `sha256:ba78...`.
+- **Copying and comparing:** written by the `derive-where` crate (added 2026-12-27). Rust's own `derive` would also demand that the hasher be copyable and comparable. By hand it takes four blocks, two of them empty. A plain value with the hash's name in a field would need no crate, but then mixing two hashes compiles.
 - **Comparison:** ordinary `==`. IDs aren't secrets, so a constant-time comparison isn't needed. A secret must never be compared this way.
 - **Still uncertain:** whether a file's ID will be the hash of its bytes or its Merkle root. Decide with the Merkle tree. Also left for later: reading an ID back from text or bytes, which is only needed once one arrives from another device.
 
@@ -43,6 +44,7 @@
 **dependencies**
 - `sha2` and `blake3` bring about 14 crates in total, and some run code at build time: `blake3`'s build script, which uses `cc`, and `constant_time_eq`, which uses the `rustversion` macro. Caught by the stranger check and OSV-Scanner on every new crate. `rustversion` is already in `Cargo.lock` for another reason, so `scripts/deps-check.sh` won't list it as new: check it by name.
 - `blake3`'s `pure` feature keeps C and assembly out of the library. On Intel machines, CI included, its build script still runs the C compiler on a small test file to see what it supports. Without a C compiler, it warns and carries on.
+- `derive-where` is a procedural macro: it runs on the machine that builds the crate, and leaves nothing of its own in the result. It brings `syn` 3 next to the `syn` 2 already in `Cargo.lock`.
 - `sha2` 0.11 sits next to the older `digest` family that `tungstenite` uses, so `Cargo.lock` holds two versions of a few crates. Harmless, but listed so it isn't a surprise.
 
 **harness-files**
@@ -52,6 +54,7 @@
 
 **`crabshare-core/Cargo.toml`**
 - `sha2` 0.11.3 without default features, and `blake3` 1.8.9 without default features and with `pure`.
+- `derive-where` 1.7.0.
 
 **`Cargo.lock`**
 - The new crates.
@@ -79,12 +82,12 @@ pub struct Blake3 { /* private */ } // Output = [u8; 32], NAME = "blake3"
 **`crabshare-core/src/content_id.rs`** (new)
 
 ```rust
-pub struct ContentId<H: Hasher> { /* private digest */ }
+pub struct ContentId<H: Hasher> { /* private fingerprint */ }
 
 impl<H: Hasher> ContentId<H> {
     pub fn of(bytes: &[u8]) -> Self;
     pub fn from_hasher(hasher: H) -> Self; // for content hashed piece by piece
-    pub fn digest(&self) -> &H::Output;
+    pub fn fingerprint(&self) -> &H::Output;
 }
 ```
 

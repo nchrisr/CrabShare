@@ -4,5 +4,8 @@
 //! depend on an async runtime or on any server crate. The server never uses it, because
 //! file hashes must not reach the server.
 
+mod content_id;
 mod hasher;
+
+pub use content_id::ContentId;
 pub use hasher::{Blake3, Hasher, Sha256};
