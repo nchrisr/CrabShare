@@ -12,13 +12,16 @@ You have no context except what you're given. Before judging, read:
 1. The spec you were pointed to
 2. `AGENTS.md`
 3. `docs/DECISIONS.md`
-4. The system cards in `docs/systems/` that the spec names
-5. The code and tests the spec will change, starting with `src/main.rs`, `src/peer.rs` and `src/messages.rs`
+4. `docs/learnings.md`
+5. The system cards in `docs/systems/` that the spec names
+6. The code and tests the spec will change, starting with `src/main.rs`, `src/peer.rs` and `src/messages.rs`
 
 ## Always check
 
 - **Each named card:** does the plan keep every one of its invariants, and does it answer the card's question?
-- **Repeats:** does this bring back a failure listed under a card's "How it breaks"?
+- **Repeats:** does this bring back something already fixed? Check each line of `docs/learnings.md` that covers this area, and each card's "How it breaks".
+- **One-way doors:** read the code the plan changes for anything that can't be taken back (something made public, a message or file sent to a person, a delete or overwrite, a write to an outside system). Is each one listed? Could it be made two-way and isn't? Does its proof avoid opening it, and is its first real run an owner step with the smallest reach first?
+- **Needless code:** does the plan write repetitive or empty code by hand (the same block several times, empty trait implementations) with no decision that weighed `derive` or another built-in shortcut, a well-known crate and a simpler design? Report it only if one of those would do the same job.
 - **Privacy (D1, D9):** can any file content, text, SDP or ICE payload, file name or size, hash or Merkle root reach the server's storage or logs? Hashes and roots must travel only over the DataChannel (D10).
 - **Identity:** can a client choose or fake its own peer ID, or a `from` field the server forwards unchanged?
 - **Isolation:** can a message reach, or reveal the existence of, a peer in another subnet?

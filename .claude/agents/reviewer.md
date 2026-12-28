@@ -15,6 +15,7 @@ System reviewers check each touched system card separately. You check the whole 
 - **Rust traps:** `unwrap()` or `expect()` on a path a client can reach; a lock held across an `.await`; a blocking call in async code; an `as` cast that can truncate; an error swallowed with `let _ =` or `.ok()`; `unsafe` without a `// SAFETY:` comment; an iterator chain longer than two steps off a hot path.
 - **Correctness:** real bugs and edge cases, traced through the code rather than guessed. Check the callers the blast-radius output lists: breakage often lives outside the diff.
 - **Tests:** do they cover what changed?
+- **One-way doors:** does the diff do anything that can't be taken back (something made public, a message or file sent to a person, a delete or overwrite, a write to an outside system) that the spec doesn't list? For each one listed: is it built the way the spec says, and can a test, a retry or a second run open it?
 
 Report only real problems, most serious first, as a numbered list a fixer can take one at a time:
 
@@ -23,6 +24,8 @@ Report only real problems, most serious first, as a numbered list a fixer can ta
    What goes wrong: <when, and with what input or state>
    Suggested fix: <the change>
 ```
+
+**One cause, one finding.** When two or more problems come from the same construct (one helper, one wrong approach), report the construct once, list the problems under it, and suggest replacing the approach rather than patching each problem.
 
 If it's clean, say so plainly.
 

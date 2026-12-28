@@ -16,7 +16,7 @@ Tier 2 and 3 only. Tier 1 changes skip this. Run it after the change is built an
 2. **Review, in parallel.** Start, in one message (each reports back by itself; don't poll its output file from the shell or a monitor):
    - the `reviewer` subagent with only: the base, that the change is everything since `<base>` committed or not, apart from the set-aside paths (named), the spec path, the blast-radius output, and that findings come back in its numbered format;
    - one `system-reviewer` subagent per touched card set to `teach-me` or `keep-me-posted`, with only: the base, the set-aside paths, the spec path, the card path, its setting, why it woke, and the blast-radius output;
-   - if the change shows on screen (a page in `static/`, its styles or scripts): first take screenshots yourself, the way the Screens section of `AGENTS.md` says, of each screen the change touches, in the states the spec names, at desktop and phone width (1280 and 390 pixels), saved outside the repo. Then start the `ui-reviewer` subagent with only: the base, the set-aside paths, the spec path and the screenshot paths, each named by screen, state and width. If you can't take screenshots, tell it there are none.
+   - if the change shows on screen (a page in `static/`, its styles or scripts): first take screenshots yourself, the way the Screens section of `AGENTS.md` says, of each screen the change touches, in the states the spec names, at desktop and phone width (1280 and 390 pixels), saved outside the repo. Take the approved screens listed in `docs/design/standard.md` the same way, at both widths. Then start the `ui-reviewer` subagent with only: the base, the set-aside paths, the spec path and the screenshot paths, each named by screen, state and width, the approved ones marked as such. If you can't take screenshots, tell it there are none.
 
    If `harness-files` is touched, also run `scripts/hooks-diff.sh --exclude <path> ... <base>` yourself and keep its output unchanged for step 6; pass it to that card's system reviewer too. If `dependencies` is touched, do the same with `scripts/deps-check.sh`, with the same excludes.
 
@@ -26,19 +26,27 @@ Tier 2 and 3 only. Tier 1 changes skip this. Run it after the change is built an
 
 4. **Recheck, once.** If the fixer changed any file, start a new `reviewer` in recheck mode with the spec path and the fixer's changes: plain `git diff` (unstaged changes only) of the files it listed, plus the full contents of any file still untracked that isn't set aside. Anything this raises goes to the owner as flagged. Never run a third round.
 
-5. **Confirm.** Run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` yourself. If any fail, say so with the output. Don't change the fixer's work to make them pass; flag it instead.
+5. **Confirm.** Run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` yourself. If any fail, say so with the output. Don't change the fixer's work to make them pass; flag it instead. Nothing in this loop opens a one-way door: checks use a fake, a dry run or two tabs on this machine.
 
 6. **Tell the owner, by the dial,** in plain language:
    - **teach-me** cards: each system reviewer's briefing, one system at a time, checking it makes sense before the next. For `harness-files`, show the hooks diff word for word first, before any summary; for `dependencies`, the deps-check output.
    - the counts: findings, fixed, rejected, flagged; then each flagged item as a question, one at a time, with what happens either way.
+   - each one-way door in the spec: how it was proven without opening it, and the owner step for its first real run.
    - **keep-me-posted** cards: their paragraphs go in the summary below, not in chat.
    - the UI reviewer's notes, if any, in one short list, and the screenshots' folder.
+   - before a demo, the differences in look and layout between the latest screenshots and the approved screens that the spec didn't ask for. Fix them first, or name them here.
 
-   An answer that needs a code change is made here, by you, as an ordinary edit, and noted. Report any security hole the change doesn't fix in chat only.
+   An answer that needs a code change is made here, by you, as an ordinary edit, and noted. Step 7 says what it needs. Report any security hole the change doesn't fix in chat only.
 
-7. **Suggest two commits** for the owner to make, after the demo: first what's staged (the change itself, `git commit` without `-a`), then the fixer's changes and owner-decided edits as "Address review findings", staged with the same excludes as step 3. Agents don't commit.
+7. **Edits after review get review's checks.** An edit from here to the commit (an owner's answer, a request during the demo) skips the reviewers, so before the demo goes on:
+   - If it touches a function, style or helper used in more than one place, run `scripts/blast-radius.sh <base>` again.
+   - If it shows on screen, take screenshots again of every screen that uses what changed, not only the one the owner asked about, and of the approved screens, and start the `ui-reviewer` again with the same brief as step 2. Fix what it finds before the demo, or name it in the demo message.
+   - If it changes text the code prints or formats, search the tests for the old text (`git grep`) and update them, or say which ones break.
+   - Run the step 5 checks again, and list each such edit in the summary.
 
-8. **Write the summary** in this shape, and add it to the session log in `docs/STATUS.md` if that file exists, or give it in chat:
+8. **Suggest two commits** for the owner to make, after the demo: first what's staged (the change itself, `git commit` without `-a`), then the fixer's changes and owner-decided edits as "Address review findings", staged with the same excludes as step 3. Agents don't commit. If a fixed finding or an owner's answer shows a lesson that will outlast this change, add one line to `docs/learnings.md` for that second commit, naming the fixer's test as where it's applied.
+
+9. **Write the summary** in this shape, and add it to the session log in `docs/STATUS.md` if that file exists, or give it in chat:
 
    ```markdown
    ## Review loop
@@ -58,10 +66,13 @@ Tier 2 and 3 only. Tier 1 changes skip this. Run it after the change is built an
    **Flagged, and what the owner decided**
    - <question>: <answer>
 
+   **Edited after review**
+   - <edit> (`file`): <what was checked again>
+
    **Keep me posted**
    - <card>: <paragraph>
    ```
 
    Leave out any heading with nothing under it. Never include a security hole this change doesn't fix.
 
-9. **After it's committed,** the spec has done its job. In the next change in this area (or a small cleanup), copy any decision that outlasts the change into `docs/DECISIONS.md`, with the spec's file name, and delete the spec. Keep the folder to work in progress.
+10. **After it's committed,** the spec has done its job. In the next change in this area (or a small cleanup), copy any decision that outlasts the change into `docs/DECISIONS.md`, with the spec's file name, and delete the spec. Keep the folder to work in progress.
