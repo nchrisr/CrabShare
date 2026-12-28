@@ -149,6 +149,12 @@ Status legend: **settled** — deliberate, change only with a good reason. **fir
 
 **Split done.** The server crate stays at the repo root under its existing name, `crabshare`, instead of moving to its own folder as `server`: moving it would break file paths and history without changing what gets built, and renaming it would rename the program and the names in its log lines. The server doesn't depend on `crabshare-core`. From `docs/specs/2026-12-25_workspace-split.md`.
 
+**Content hashing done.** From `docs/specs/2026-12-25_content-hashing.md`.
+- Every hash implements one `Hasher` trait, fed piece by piece, because a file can be larger than memory. Each names its own output type, so a later hash whose result isn't 32 bytes still fits.
+- SHA-256 and BLAKE3 come from the `sha2` and `blake3` crates. There is no default yet: which one files use is decided after measuring in a browser.
+- `ContentId<H>` is tied to its hasher, so comparing IDs from two different hashes doesn't compile. As text it is `<name>:<lowercase hex>`. IDs aren't secrets, so they are compared with ordinary `==`; a secret never should be.
+- CI builds the crate for `wasm32-unknown-unknown`, so code that can't be built for the browser is caught early.
+
 **Name.** `crabshare-core` is a working name. A plain `core` would clash with Rust's built-in `core` library and is reserved on crates.io. The crate may get a standalone name before it is published.
 
 ---
@@ -171,7 +177,7 @@ Status legend: **settled** — deliberate, change only with a good reason. **fir
 - `branch_history` (`develop` and `main`): no deletion, no force push. No bypass.
 - `release_checks` (`main`): the `checks` status from GitHub Actions. No bypass.
 
-**CI.** `.github/workflows/ci.yml` runs the checks (`cargo fmt --check`, clippy and the tests with `--locked`, `scripts/doc-refs-check.py`) on every pull request and every push to `develop` and `main`. It uses the `pull_request` trigger, a read-only token, no secrets, and no third-party actions; its one action is pinned to a commit. `rust-toolchain.toml` pins the Rust version for CI and every developer alike. A pull request runs its own copy of the checks, so one that touches them is read before its green check counts.
+**CI.** `.github/workflows/ci.yml` runs the checks (`cargo fmt --check`, clippy and the tests with `--locked`, the browser build of `crabshare-core`, `scripts/doc-refs-check.py`) on every pull request and every push to `develop` and `main`. It uses the `pull_request` trigger, a read-only token, no secrets, and no third-party actions; its one action is pinned to a commit. `rust-toolchain.toml` pins the Rust version for CI and every developer alike. A pull request runs its own copy of the checks, so one that touches them is read before its green check counts.
 
 **Rejected.** Outside pull requests straight into `main`: merging would deploy. A pull request for each of the owner's own changes: revisit as the repository grows. Squash, rebase or fast-forward releases: the first two drift, the last leaves no record of a release. Git-flow's release and hotfix branches: more branches than one maintainer needs.
 
