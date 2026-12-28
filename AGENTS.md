@@ -19,7 +19,7 @@ src/logging.rs     logging setup, and the cap that keeps library lines at info a
 src/device.rs      device type from the ?device= query or the User-Agent
 src/origin.rs      check_upgrade_origin(): which browser pages may open /ws
 src/messages.rs    SignalingMessage, ClientMessage and DeviceKind: the wire format
-crabshare-core/    file verification crate for the browser (D10); empty so far, never used by the server
+crabshare-core/    file verification crate for the browser (D10): hashers and content IDs so far; never used by the server
 static/            frontend (plain HTML/CSS/JS), served as the router's fallback
 landing/           the public landing page, deployed from main (D13)
 docs/ROADMAP.md    milestones, in order
@@ -112,7 +112,7 @@ cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
 
-CI (`.github/workflows/ci.yml`) runs the three commands above with `--locked`, plus `scripts/doc-refs-check.py`, on every pull request and every push to `develop` and `main`; its job is `checks`, which the rulesets require by name. The only test outside `src/` is a guard in `tests/` that checks spec file names. The Stop hook (`.claude/hooks/check-on-stop.sh`) checks that docs still point at real files (`scripts/doc-refs-check.py`), keeps this file under 250 lines, and runs clippy and the tests with `--locked` at the end of any turn that changed `.rs` or `.toml` files. Check `/ws` by hand with two clients, either two browser tabs or `websocat ws://127.0.0.1:3000/ws`.
+CI (`.github/workflows/ci.yml`) runs the three commands above with `--locked`, builds `crabshare-core` for the browser (`wasm32-unknown-unknown`), and runs `scripts/doc-refs-check.py`, on every pull request and every push to `develop` and `main`; its job is `checks`, which the rulesets require by name. The only test outside `src/` is a guard in `tests/` that checks spec file names. The Stop hook (`.claude/hooks/check-on-stop.sh`) checks that docs still point at real files (`scripts/doc-refs-check.py`), keeps this file under 250 lines, and runs clippy and the tests with `--locked` at the end of any turn that changed `.rs` or `.toml` files. Check `/ws` by hand with two clients, either two browser tabs or `websocat ws://127.0.0.1:3000/ws`.
 
 ### Screens
 
@@ -125,7 +125,7 @@ CI (`.github/workflows/ci.yml`) runs the three commands above with `--locked`, p
 
 - **The server never stores or inspects transferred content.** It relays signaling only (D1).
 - **Logging.** Allowed: connection events, peer IDs, subnet keys, message *types*, counts, errors. Never logged: SDP or ICE payloads, file names or sizes, text content, anything from a DataChannel, a client's full address or port, WebSocket close reasons (D9).
-- **The backend is Rust.** Web technologies are used in `static/` only (D2). File hashing and verification in the browser is also Rust: a `crabshare-core` crate compiled to WebAssembly (D10; the crate exists but is empty).
+- **The backend is Rust.** Web technologies are used in `static/` only (D2). File hashing and verification in the browser is also Rust: a `crabshare-core` crate compiled to WebAssembly (D10; it hashes content so far, and isn't used by the page yet).
 - **File hashes and Merkle roots never go through signaling.** They travel only over the DataChannel (D10).
 - **Both deployment modes are first-class:** self-hosted on a LAN, and a public instance behind a reverse proxy (D3). Behind a proxy, `ConnectInfo` holds the proxy's IP, not the client's. Trusted-proxy handling is not built yet (M7). Until then, browsers are accepted only at an IP address, `localhost` or a `.local` name (D15); loosening the `/ws` Origin and Host check is tier 3.
 - Decisions marked **settled** in `docs/DECISIONS.md` change only together with an update to their entry. Record new design choices there.

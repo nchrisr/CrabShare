@@ -18,6 +18,7 @@ watch:
 - A chunk is accepted only after its check passes.
 - File hashes and Merkle roots never go through signaling. They travel only over the DataChannel (D10).
 - The server doesn't depend on `crabshare-core`.
+- IDs made by different hashers can't be compared: it doesn't compile (D10).
 - `crabshare-core` has no async runtime or server dependency, so it can be built for the browser.
 
 ## Tripwires (changes that pull you in, even from a trusted area)
@@ -25,10 +26,10 @@ watch:
 - The server's `Cargo.toml` naming `crabshare-core` as a dependency.
 
 ## How it breaks
-- No incidents yet. The crate is empty.
+- No incidents yet. The crate hashes content and makes content IDs; nothing uses it yet.
 
 ## Checks
-- **Programs:** the crate's unit tests, which plain `cargo test` runs. `cargo tree -p crabshare` should not list `crabshare-core`.
+- **Programs:** the crate's unit tests, which plain `cargo test` runs. They compare both hashers with published answers. CI also builds the crate for the browser. `cargo tree -p crabshare` should not list `crabshare-core`.
 - **Reviewer:** what happens with an empty file, a last chunk that is shorter, a missing, repeated or reordered chunk, and a proof for the wrong position? Does every failure reach the caller, instead of being skipped?
 
 ## Briefing

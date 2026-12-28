@@ -42,7 +42,7 @@
 - An ID prints wrongly, for example dropping a leading zero from a byte. Caught by a test on the full text of an ID that contains a byte below 16.
 
 **dependencies**
-- `sha2` and `blake3` bring about 14 crates in total, and some run code at build time: `blake3`'s build script, which uses `cc`, and `constant_time_eq`, which uses the `rustversion` macro. Caught by the stranger check and OSV-Scanner on every new crate. `rustversion` is already in `Cargo.lock` for another reason, so `scripts/deps-check.sh` won't list it as new: check it by name.
+- `sha2` and `blake3` bring about 14 crates in total, and some run code at build time: `blake3`'s build script, which uses `cc`; `constant_time_eq`, which uses the `rustversion` macro; and `cpufeatures`, whose build script asks `rustc` which CPU features it knows. Caught by the stranger check and OSV-Scanner on every new crate. `rustversion` is already in `Cargo.lock` for another reason, so `scripts/deps-check.sh` won't list it as new: check it by name.
 - `blake3`'s `pure` feature keeps C and assembly out of the library. On Intel machines, CI included, its build script still runs the C compiler on a small test file to see what it supports. Without a C compiler, it warns and carries on.
 - `derive-where` is a procedural macro: it runs on the machine that builds the crate, and leaves nothing of its own in the result. It brings `syn` 3 next to the `syn` 2 already in `Cargo.lock`.
 - `sha2` 0.11 sits next to the older `digest` family that `tungstenite` uses, so `Cargo.lock` holds two versions of a few crates. Harmless, but listed so it isn't a surprise.
@@ -109,7 +109,7 @@ impl<H: Hasher> ContentId<H> {
 - The same bytes in one piece, in several, and with an empty piece in between give the same digest. The input is longer than 1,024 bytes, and the splits don't fall on multiples of 64.
 - Different bytes give different IDs. The same bytes give equal IDs, by `of` and by `from_hasher`.
 - The full text of an ID, including a byte below 16.
-- A documentation test marked `compile_fail` shows that comparing a SHA-256 ID with a BLAKE3 ID doesn't compile. A twin next to it, the same except that both IDs use SHA-256, must compile and pass, so the first can't fail just because of a typo.
+- A documentation test marked `compile_fail` shows that comparing a SHA-256 ID with a BLAKE3 ID doesn't compile. A twin next to it, with the same imports, compares two SHA-256 IDs and two BLAKE3 IDs. It must compile and pass, so the first can't fail just because of a typo or a missing name.
 - `cargo tree -p crabshare` doesn't list `crabshare-core`, `sha2` or `blake3`.
 - Not checked here: speed in a browser, or calling the crate from JavaScript. CI proves only that it builds.
 

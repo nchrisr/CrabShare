@@ -36,7 +36,7 @@ impl Hasher for Sha256 {
     }
 
     fn finalize(self) -> Self::Output {
-        self.state.finalize().into()
+        <[u8; 32]>::from(self.state.finalize())
     }
 }
 
@@ -59,7 +59,7 @@ impl Hasher for Blake3 {
     }
 
     fn finalize(self) -> Self::Output {
-        self.state.finalize().into()
+        <[u8; 32]>::from(self.state.finalize())
     }
 }
 
