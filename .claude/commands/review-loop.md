@@ -44,7 +44,7 @@ Tier 2 and 3 only. Tier 1 changes skip this. Run it after the change is built an
    - If it changes text the code prints or formats, search the tests for the old text (`git grep`) and update them, or say which ones break.
    - Run the step 5 checks again, and list each such edit in the summary.
 
-8. **Suggest two commits** for the owner to make, after the demo: first what's staged (the change itself, `git commit` without `-a`), then the fixer's changes and owner-decided edits as "Address review findings", staged with the same excludes as step 3. Agents don't commit. If a fixed finding or an owner's answer shows a lesson that will outlast this change, add one line to `docs/learnings.md` for that second commit, naming the fixer's test as where it's applied.
+8. **Offer two commits,** after the demo, and make them once the owner says yes: first what's staged (the change itself, `git commit` without `-a`), then the fixer's changes and owner-decided edits as "Address review findings", staged with the same excludes as step 3. Before each, check that no set-aside path is staged. In the same question, offer to push the branch and open the pull request. If a fixed finding or an owner's answer shows a lesson that will outlast this change, add one line to `docs/learnings.md` for that second commit, naming the fixer's test as where it's applied.
 
 9. **Write the summary** in this shape, and add it to the session log in `docs/STATUS.md` if that file exists, or give it in chat:
 

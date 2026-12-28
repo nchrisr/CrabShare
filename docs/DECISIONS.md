@@ -159,9 +159,11 @@ Status legend: **settled** — deliberate, change only with a good reason. **fir
 - `develop` is GitHub's default branch and takes all work. The owner pushes to it directly. Outside contributors open pull requests to it.
 - `main` takes only releases: a pull request from `develop` to `main`, merged by the owner with a merge commit. A push to `main` is what deploys the landing page (D13), so merging an outside change never makes it live by itself.
 - `main` never gets a change that isn't on `develop` first. An urgent fix goes to `develop`, then is released.
-- Agents never commit or push.
+- Agents commit, push to their own branch and open pull requests into `develop`, each only after the owner says yes to it. They never push to `develop` or `main`, force push, or merge.
 
 **Why.** Outside pull requests need automatic checks and a step between "merged" and "live". The owner keeps pushing straight to `develop` because GitHub doesn't let an author approve their own pull request, so for the owner's own work a pull request adds a step without adding a reviewer. Releases are merge commits because a squash or rebase merge rewrites `develop`'s commits into new ones on `main`, and the two branches drift until releases conflict.
+
+**Agents ask before each commit and push** (changed 2026-12-28; before that they did neither). The owner's review of the change is the protection, and typing the commands afterwards added nothing to it. An agent works with the owner's GitHub login, so the ruleset bypass covers it too: the limits on `develop`, `main` and merging are rules it follows, not ones GitHub enforces.
 
 **Rulesets.** A repository admin bypass skips every rule in its ruleset, so rules that must hold for the owner too sit in rulesets with no bypass.
 - `protect_develop` (`develop`): a pull request with one approval and code-owner review (`.github/CODEOWNERS`), the extra approval for unattributed changes, stale approvals dismissed on a new push, approval of the most recent push, squash merges only, and the `checks` status from GitHub Actions on an up-to-date branch. Admin bypass "always".

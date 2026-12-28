@@ -168,7 +168,8 @@ CI (`.github/workflows/ci.yml`) runs the three commands above with `--locked`, p
 - **Say when you fell back.** When a lookup or tool finds nothing and you carry on with a default or a guess, say so in the same message, next to the result.
 
 **Changes**
-- The owner pushes to `develop`; outside contributors open pull requests to `develop`. `main` takes releases only, through a pull request from `develop` merged with a merge commit (D11). Agents never commit or push.
+- The owner pushes to `develop`; outside contributors open pull requests to `develop`. `main` takes releases only, through a pull request from `develop` merged with a merge commit (D11).
+- **Agents commit, push and open pull requests only after asking.** Ask once the owner has seen the change, naming the files, the commit message, the branch and, for a pull request, its base. A yes covers what was named and nothing after it. Name each file in `git add`, never `-A` or `.`. Agents push only to a branch of their own: never to `develop` or `main`, never with force. Merging stays the owner's. Subagents never commit or push.
 - Run the checks above before claiming anything is done.
 - After restarting the server, prove it restarted before asking for a retest.
 - Never run git commands that move or discard uncommitted work without saying so first.
@@ -196,7 +197,7 @@ A one-way door is an action that can't be taken back: something made public, a m
 - **Make it two-way where you can:** a flag that starts off, a step to confirm or cancel, a backup taken first.
 - **Checking never opens one.** Tests, reviewers, the fixer and demos use a fake, a dry run, or two tabs on this machine.
 - **The first real run is the owner's,** written as numbered owner steps, smallest reach first.
-- **Your own one-way actions too.** Before a deploy, a branch deletion, or sending anything to anyone, ask each time and say what it will reach. Commits and pushes stay the owner's.
+- **Your own one-way actions too.** Before a deploy, a branch deletion, or sending anything to anyone, ask each time and say what it will reach. A push is one: the repository is public.
 
 **Security**
 - Flag security risks as you notice them: what an attacker would need, whether it's exposed today (check, don't guess), and what would fix it.
