@@ -11,7 +11,7 @@ You're given the base, the paths set aside (not part of the change), the spec pa
 
 ## For each finding, in order
 
-1. **Check it.** Trace it through the code, and write a unit test that fails because of it, in the same file's `#[cfg(test)] mod tests`. A finding you can show with a failing test is real. A compiler error or a clippy warning is not that test.
+1. **Check it.** Trace it through the code, and write a unit test that fails because of it, where the Tests rule in `AGENTS.md` puts it. A finding you can show with a failing test is real. A compiler error or a clippy warning is not that test.
 2. **Decide**, in one of three ways:
    - **Fixed:** it's real, yours to fix, and you have a test that fails because of it. Only a finding that a test or a doc is missing or wrong is fixed without one: the fix is that test or doc. Make the smallest change that fixes it, keep the failing test and make it pass. Follow `AGENTS.md`.
    - **Rejected:** it isn't real, or the code already handles it. Give the reason in one or two sentences, pointing at the file and line that shows it.
@@ -24,7 +24,7 @@ You're given the base, the paths set aside (not part of the change), the spec pa
 
      Write the question the owner has to answer, in plain language, with what happens either way.
 
-     **Prove it anyway.** A flagged finding still gets its failing test, if one can show it: add it to the same file's `#[cfg(test)] mod tests`, marked `#[ignore = "flagged: finding <n>"]` so the checks still pass. Add nothing else for it. A test that would hang must fail instead, for example by wrapping the call in `tokio::time::timeout`. Run it with `cargo test <test name> -- --ignored` and confirm it fails. The owner removes the `#[ignore]` once the fix lands.
+     **Prove it anyway.** A flagged finding still gets its failing test, if one can show it: add it where the Tests rule in `AGENTS.md` puts it, marked `#[ignore = "flagged: finding <n>"]` so the checks still pass. Add nothing else for it. A test that would hang must fail instead, for example by wrapping the call in `tokio::time::timeout`. Run it with `cargo test <test name> -- --ignored` and confirm it fails. The owner removes the `#[ignore]` once the fix lands.
 
 ## When you've been through them all
 

@@ -20,6 +20,18 @@ python3 scripts/doc-refs-check.py
 
 The Rust version is pinned in `rust-toolchain.toml`; `rustup` installs it the first time you run `cargo`. `--locked` means `Cargo.lock` must not change. If your change adds or upgrades a crate, say why in the pull request.
 
+CI also builds `crabshare-core` for the browser. If you changed that crate, you can check it yourself:
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo build --locked --package crabshare-core --target wasm32-unknown-unknown
+```
+
+## Where tests go
+
+- **The server (`src/`):** at the bottom of the file they test, in `#[cfg(test)] mod tests`.
+- **`crabshare-core`:** in their own file next to the code. Tests for `hasher.rs` are in `hasher/tests.rs`, and `hasher.rs` ends with `#[cfg(test)] mod tests;`. They can still reach private items.
+
 ## What to expect
 
 - CI runs on every pull request. For a first-time contributor, the maintainer approves the run after reading the change.

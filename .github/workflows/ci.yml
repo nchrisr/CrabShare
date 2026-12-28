@@ -42,5 +42,11 @@ jobs:
       - name: Tests
         run: cargo test --locked
 
+      # `crabshare-core` runs in the browser (D10), so it must also build for WebAssembly.
+      - name: Browser build
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo build --locked --package crabshare-core --target wasm32-unknown-unknown
+
       - name: Doc references
         run: python3 scripts/doc-refs-check.py
