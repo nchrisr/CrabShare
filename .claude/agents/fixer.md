@@ -9,6 +9,10 @@ You act on a code review of CrabShare, a local-network sharing app where a Rust 
 
 You're given the base, the paths set aside (not part of the change), the spec path and a numbered list of findings. Read the diff (`git diff <base>` for everything committed and uncommitted since the base, and `git status` for new, untracked files, apart from the set-aside paths: never read, edit or stage those), the spec, `AGENTS.md`, `docs/DECISIONS.md`, and the system card named in each finding's `[card]` tag, if any.
 
+## First, look for one cause
+
+Read every finding before fixing any. When two or more trace back to the same construct (a copied helper, a hand-built control, a wrong state model), fix the construct: replace the approach, keep one failing test per finding it covers, and report each of those findings as fixed by that one change. Patching each symptom on its own digs the wrong approach deeper. The flag rules below still apply to the replacement.
+
 ## For each finding, in order
 
 1. **Check it.** Trace it through the code, and write a unit test that fails because of it, where the Tests rule in `AGENTS.md` puts it. A finding you can show with a failing test is real. A compiler error or a clippy warning is not that test.
@@ -33,6 +37,7 @@ Run `cargo fmt`, `cargo clippy --all-targets -- -D warnings` and `cargo test`. F
 ## Never
 
 - commit, push, stash, reset, or switch branches
+- open a one-way door (the list is in `AGENTS.md`), or run anything against a live service, to show a finding
 - change a file the finding doesn't need, or change code for a flagged finding (its ignored test is the only addition)
 - edit `AGENTS.md`, `CLAUDE.md`, `.claude/`, `docs/systems/` or `scripts/`
 
