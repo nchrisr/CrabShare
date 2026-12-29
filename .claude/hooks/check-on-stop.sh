@@ -83,6 +83,27 @@ if ! rustc --version >/dev/null 2>&1; then
   exit 0
 fi
 
+# Cargo would also download crates missing from this machine, then run their build code. Offline, it
+# fails instead, so look for missing crates first, reading only Cargo's own first error line. Any
+# other problem, such as a Cargo.lock that is out of date, is left for clippy to fail on.
+export CARGO_NET_OFFLINE=true
+if ! output=$(cargo fetch --locked --quiet --color never --target host-tuple 2>&1); then
+  error=$(printf '%s\n' "$output" | grep -m1 '^error: ')
+  missing=0
+  case "$error" in
+    "error: failed to download "*) missing=1 ;;
+    "error: failed to select a version for "*"(locked to "*) missing=1 ;;
+    # Missing only if Cargo.lock lists it. If not, the lock is out of date or the name is wrong.
+    "error: no matching package named "*)
+      crate=$(printf '%s\n' "$error" | cut -d '`' -f 2)
+      if grep -qxF "name = \"$crate\"" Cargo.lock; then missing=1; fi ;;
+  esac
+  if [ "$missing" = 1 ]; then
+    printf '{"systemMessage": "Skipped clippy and tests: some crates in Cargo.lock are not downloaded on this machine. Run: cargo fetch --locked"}\n'
+    exit 0
+  fi
+fi
+
 output=$(cargo clippy --locked --all-targets --quiet -- -D warnings 2>&1) || failed Clippy "$output"
 output=$(cargo test --locked --quiet 2>&1) || failed Tests "$output"
 
